@@ -1,0 +1,15 @@
+---
+# Allow SSH before enabling the firewall so the current session survives
+- name: Allow SSH from the LAN
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    from_ip: "{{ base_lan_cidr }}"
+    comment: ssh
+
+- name: Deny incoming by default and enable firewall
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

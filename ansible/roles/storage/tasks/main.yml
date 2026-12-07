@@ -1,0 +1,46 @@
+---
+- name: Install ZFS and snapshot tooling
+  ansible.builtin.apt:
+    name:
+      - zfsutils-linux
+      - zfs-zed
+      - sanoid
+    state: present
+
+- name: Check that the pool exists
+  ansible.builtin.command: zpool list -H -o name {{ storage_pool }}
+  register: storage_pool_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Pool creation destroys disk contents, so it stays a manual, documented step
+- name: Require an existing pool
+  ansible.builtin.assert:
+    that: storage_pool_check.rc == 0
+    fail_msg: >-
+      ZFS pool '{{ storage_pool }}' not found. Create it by hand first
+      (see docs/getting-started.md).
+
+- name: Create datasets
+  community.general.zfs:
+    name: "{{ storage_pool }}/{{ item.name }}"
+    state: present
+    extra_zfs_properties: "{{ storage_default_properties | combine(item.properties | default({})) }}"
+  loop: "{{ storage_datasets }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Configure sanoid snapshots
+  ansible.builtin.template:
+    src: sanoid.conf.j2
+    dest: /etc/sanoid/sanoid.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable sanoid timer
+  ansible.builtin.systemd_service:
+    name: sanoid.timer
+    enabled: true
+    state: started

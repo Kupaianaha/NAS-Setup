@@ -1,0 +1,38 @@
+---
+# Site-wide settings: edit these for your hardware and network
+
+nas_lan_cidr: 192.168.1.0/24
+nas_pool: tank
+
+base_timezone: UTC
+
+storage_pool: "{{ nas_pool }}"
+storage_datasets:
+  - name: media
+    snapshots: false
+  - name: documents
+    snapshots: true
+  - name: photos
+    snapshots: true
+  - name: appdata
+    snapshots: true
+
+samba_lan_cidr: "{{ nas_lan_cidr }}"
+samba_users:
+  - name: nasuser
+    password: "{{ vault_samba_passwords['nasuser'] }}"
+samba_shares:
+  - name: media
+    path: /{{ nas_pool }}/media
+    valid_users: [nasuser]
+  - name: documents
+    path: /{{ nas_pool }}/documents
+    valid_users: [nasuser]
+  - name: photos
+    path: /{{ nas_pool }}/photos
+    valid_users: [nasuser]
+
+docker_users: ["{{ ansible_user }}"]
+docker_appdata_root: /{{ nas_pool }}/appdata
+docker_stacks:
+  - uptime-kuma

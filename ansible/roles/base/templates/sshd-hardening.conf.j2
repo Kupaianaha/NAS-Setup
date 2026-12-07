@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+PermitRootLogin no
+PasswordAuthentication {{ 'no' if base_ssh_disable_password_auth else 'yes' }}
+KbdInteractiveAuthentication no
+X11Forwarding no
+MaxAuthTries 4

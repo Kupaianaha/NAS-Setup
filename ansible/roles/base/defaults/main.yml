@@ -1,0 +1,11 @@
+---
+base_timezone: UTC
+base_packages:
+  - curl
+  - htop
+  - smartmontools
+  - tmux
+  - ufw
+  - unattended-upgrades
+base_ssh_disable_password_auth: true
+base_lan_cidr: "{{ nas_lan_cidr }}"

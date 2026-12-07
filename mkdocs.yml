@@ -1,0 +1,24 @@
+---
+site_name: NAS-Setup
+site_description: Ansible and Docker Compose configuration for a home NAS
+repo_url: https://github.com/Kupaianaha/NAS-Setup
+strict: true
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Architecture: architecture.md

@@ -1,0 +1,29 @@
+---
+- name: Look up the connecting user's home directory
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ansible_user }}"
+
+- name: Check for an authorized SSH key
+  ansible.builtin.stat:
+    path: "{{ getent_passwd[ansible_user][4] }}/.ssh/authorized_keys"
+  register: base_authorized_keys
+
+# Disabling password login without a key in place would lock us out of the box
+- name: Refuse to disable password login without a key
+  ansible.builtin.assert:
+    that: base_authorized_keys.stat.exists and base_authorized_keys.stat.size > 0
+    fail_msg: >-
+      No authorized_keys for {{ ansible_user }}. Run ssh-copy-id first, or set
+      base_ssh_disable_password_auth to false.
+  when: base_ssh_disable_password_auth
+
+- name: Install SSH hardening drop-in
+  ansible.builtin.template:
+    src: sshd-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart ssh

@@ -1,0 +1,13 @@
+---
+storage_pool: tank
+# Each entry: name, snapshots (bool), optional properties (dict of ZFS properties)
+storage_datasets: []
+storage_default_properties:
+  compression: lz4
+  atime: "off"
+  xattr: sa
+  acltype: posixacl
+storage_snapshot_retention:
+  hourly: 24
+  daily: 30
+  monthly: 6

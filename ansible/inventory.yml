@@ -1,0 +1,6 @@
+---
+nas:
+  hosts:
+    nas01:
+      ansible_host: nas.local
+      ansible_user: admin

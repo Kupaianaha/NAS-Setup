@@ -36,3 +36,9 @@ docker_users: ["{{ ansible_user }}"]
 docker_appdata_root: /{{ nas_pool }}/appdata
 docker_stacks:
   - uptime-kuma
+
+backup_pool: "{{ nas_pool }}"
+backup_datasets: [documents, photos, appdata]
+backup_repository: "{{ vault_restic_repository }}"
+backup_password: "{{ vault_restic_password }}"
+backup_env: "{{ vault_restic_env }}"

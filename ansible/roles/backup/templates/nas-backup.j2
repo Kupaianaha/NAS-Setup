@@ -1,0 +1,56 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Back up ZFS datasets offsite with restic. Reading from a snapshot with a fixed
+# name keeps the data consistent and gives restic identical paths on every run,
+# so it can find the previous snapshot and skip unchanged files.
+set -euo pipefail
+
+readonly SNAPSHOT=restic-backup
+readonly DATASETS=({% for dataset in backup_datasets %}{{ (backup_pool ~ '/' ~ dataset) | quote }}{{ ' ' if not loop.last }}{% endfor %})
+readonly HEALTHCHECK_URL={{ backup_healthcheck_url | quote }}
+readonly UPLOAD_LIMIT_KIB={{ backup_upload_limit_kib | int }}
+
+notify() {
+  [[ -z "$HEALTHCHECK_URL" ]] && return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null "${HEALTHCHECK_URL}$1" || true
+}
+
+release_snapshots() {
+  local dataset
+  for dataset in "${DATASETS[@]}"; do
+    if zfs list -H -t snapshot "${dataset}@${SNAPSHOT}" >/dev/null 2>&1; then
+      zfs destroy "${dataset}@${SNAPSHOT}"
+    fi
+  done
+}
+
+on_exit() {
+  local -r status=$?
+  release_snapshots
+  if (( status == 0 )); then notify ""; else notify "/fail"; fi
+}
+
+main() {
+  trap on_exit EXIT
+  notify "/start"
+  release_snapshots
+
+  local dataset mountpoint
+  local paths=()
+  for dataset in "${DATASETS[@]}"; do
+    zfs snapshot "${dataset}@${SNAPSHOT}"
+    mountpoint=$(zfs get -H -o value mountpoint "$dataset")
+    paths+=("${mountpoint}/.zfs/snapshot/${SNAPSHOT}")
+  done
+
+  local limit=()
+  (( UPLOAD_LIMIT_KIB > 0 )) && limit=(--limit-upload "$UPLOAD_LIMIT_KIB")
+
+  nas-restic backup --retry-lock 30m --tag nas "${limit[@]}" "${paths[@]}"
+  nas-restic forget --retry-lock 30m --tag nas --prune \
+    --keep-daily {{ backup_retention.daily | int }} \
+    --keep-weekly {{ backup_retention.weekly | int }} \
+    --keep-monthly {{ backup_retention.monthly | int }}
+}
+
+main "$@"

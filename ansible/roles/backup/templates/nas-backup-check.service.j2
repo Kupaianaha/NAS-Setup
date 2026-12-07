@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Verify a sample of the offsite restic repository
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nas-restic check --retry-lock 2h --read-data-subset={{ backup_check_subset | replace('%', '%%') }}
+CacheDirectory=restic
+Nice=10
+IOSchedulingClass=idle

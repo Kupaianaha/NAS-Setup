@@ -1,0 +1,22 @@
+---
+backup_pool: tank
+# Dataset names under backup_pool to send offsite
+backup_datasets: []
+
+# restic repository URL, e.g. s3:https://s3.us-west-004.backblazeb2.com/my-bucket
+backup_repository: ""
+backup_password: ""
+# Backend credentials passed to restic as environment variables
+backup_env: {}
+
+backup_schedule: "*-*-* 03:30"
+backup_check_schedule: "Sun *-*-* 05:00"
+backup_check_subset: 5%
+# 0 means no limit
+backup_upload_limit_kib: 0
+# Optional healthchecks.io style ping URL; alerts when backups fail or stop running
+backup_healthcheck_url: ""
+backup_retention:
+  daily: 7
+  weekly: 4
+  monthly: 12

@@ -1,0 +1,11 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Run restic against the offsite repository, e.g. `sudo nas-restic snapshots`
+set -euo pipefail
+
+set -a
+# shellcheck source=/dev/null
+source /etc/restic/restic.env
+set +a
+
+exec restic "$@"

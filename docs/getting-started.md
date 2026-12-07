@@ -48,6 +48,17 @@ $EDITOR group_vars/nas/vault.yml
 ansible-vault encrypt group_vars/nas/vault.yml
 ```
 
+### Offsite backups
+
+1. Create a private Backblaze B2 bucket and an application key limited to that bucket
+   (any restic backend works; set `vault_restic_repository` to match).
+2. Fill in `vault_restic_repository`, `vault_restic_password` and `vault_restic_env` in the vault.
+3. Save the restic password in a password manager as well. If the NAS dies, the backups
+   cannot be decrypted without it.
+4. Choose what goes offsite with `backup_datasets` in `group_vars/nas/main.yml`.
+5. Optional: set `backup_healthcheck_url` to a [healthchecks.io](https://healthchecks.io) check
+   so you get alerted when a backup fails or stops running.
+
 ## 5. Run
 
 ```bash
@@ -64,3 +75,29 @@ run on a fresh server can report failures that a real run would not hit.
 - SMB: `smb://nas.local/media` (macOS) or `\\nas.local\media` (Windows)
 - Linux: `sudo mount -t cifs //nas.local/media /mnt/media -o username=nasuser`
 - Uptime Kuma: `http://nas.local:3001`
+
+## 7. Backups and restores
+
+The playbook creates the restic repository on first run, then a timer backs up daily and
+another verifies a sample of the repository weekly.
+
+```bash
+sudo systemctl start nas-backup              # run a backup now
+journalctl -u nas-backup -e                  # see how it went
+systemctl list-timers 'nas-backup*'          # next scheduled runs
+sudo nas-restic snapshots                    # list backups
+```
+
+Backups are read from a ZFS snapshot, so paths in the repository look like
+`/tank/documents/.zfs/snapshot/restic-backup/...`. To restore:
+
+```bash
+sudo nas-restic restore latest --target /tmp/restore \
+  --include /tank/documents/.zfs/snapshot/restic-backup/taxes
+```
+
+!!! tip
+    For recent mistakes, local ZFS snapshots are faster: browse
+    `/tank/documents/.zfs/snapshot/` and copy the file back. Use restic when the pool is gone.
+
+Test a restore every few months; a backup you have never restored is a guess.

@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+# Monitor every disk: all SMART attributes (-a), keep offline data collection and
+# attribute autosave on, skip checks while disks sleep, run scheduled self-tests,
+# and hand warnings to nas-smartd-notify instead of mail
+DEVICESCAN -a -o on -S on -n standby,q -s {{ monitoring_smart_schedule }} -W {{ monitoring_smart_temp_change }},{{ monitoring_smart_temp_info }},{{ monitoring_smart_temp_critical }} -m <nomailer> -M exec /usr/local/sbin/nas-smartd-notify

@@ -1,0 +1,23 @@
+---
+# ntfy topic URL, e.g. https://ntfy.sh/<long-random-topic>; anyone who knows it can read alerts
+monitoring_ntfy_url: ""
+# Access token for a self-hosted or reserved ntfy topic; leave empty for public topics
+monitoring_ntfy_token: ""
+
+# smartd -s syntax (T/MM/DD/d/HH): short test daily at 02:00, long test on the 15th at 01:00
+monitoring_smart_schedule: (S/../.././02|L/../15/./01)
+# Report a temperature change of this many degrees, log above info, alert above critical (Celsius)
+monitoring_smart_temp_change: 4
+monitoring_smart_temp_info: 45
+monitoring_smart_temp_critical: 55
+
+# Also alert when scrubs and resilvers finish cleanly, not only on problems
+monitoring_zed_verbose: true
+
+# Units that send an alert when they fail
+monitoring_watch_units:
+  - nas-backup.service
+  - nas-backup-check.service
+  - sanoid.service
+  - smartmontools.service
+  - zfs-zed.service

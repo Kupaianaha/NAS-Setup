@@ -1,0 +1,39 @@
+---
+services:
+  netdata:
+    image: netdata/netdata:stable
+    container_name: netdata
+    restart: unless-stopped
+    # Host network and PID namespace let Netdata see real interfaces and processes;
+    # the dashboard listens on host port 19999, which UFW controls
+    network_mode: host
+    pid: host
+    cap_add:
+      - SYS_PTRACE
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    environment:
+      TZ: ${TZ}
+      DO_NOT_TRACK: "1"
+    # The Docker socket is deliberately not mounted: it grants root on the host.
+    # Containers then show by ID instead of name.
+    volumes:
+      - ${APPDATA}/config:/etc/netdata
+      # Metric history is large and churns constantly, so keep it out of appdata
+      # (and therefore out of snapshots and offsite backups)
+      - netdata-lib:/var/lib/netdata
+      - netdata-cache:/var/cache/netdata
+      - /:/host/root:ro,rslave
+      - /etc/passwd:/host/etc/passwd:ro
+      - /etc/group:/host/etc/group:ro
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /var/log:/host/var/log:ro
+      - /run/dbus:/run/dbus:ro
+
+volumes:
+  netdata-lib:
+  netdata-cache:

@@ -36,3 +36,14 @@ docker_users: ["{{ ansible_user }}"]
 docker_appdata_root: /{{ nas_pool }}/appdata
 docker_stacks:
   - uptime-kuma
+  - netdata
+docker_firewall_ports: [19999]  # netdata
+
+backup_pool: "{{ nas_pool }}"
+backup_datasets: [documents, photos, appdata]
+backup_repository: "{{ vault_restic_repository }}"
+backup_password: "{{ vault_restic_password }}"
+backup_env: "{{ vault_restic_env }}"
+
+monitoring_ntfy_url: "{{ vault_ntfy_url }}"
+monitoring_ntfy_token: "{{ vault_ntfy_token | default('') }}"

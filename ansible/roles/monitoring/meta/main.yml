@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  role_name: monitoring
+  author: Kupaianaha
+  description: SMART, ZFS and failed-job alerts through ntfy
+  license: MIT
+  min_ansible_version: "2.18"
+  platforms:
+    - name: Ubuntu
+      versions: [noble]
+dependencies: []

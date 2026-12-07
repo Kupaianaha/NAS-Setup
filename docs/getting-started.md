@@ -48,6 +48,24 @@ $EDITOR group_vars/nas/vault.yml
 ansible-vault encrypt group_vars/nas/vault.yml
 ```
 
+### Offsite backups
+
+1. Create a private Backblaze B2 bucket and an application key limited to that bucket
+   (any restic backend works; set `vault_restic_repository` to match).
+2. Fill in `vault_restic_repository`, `vault_restic_password` and `vault_restic_env` in the vault.
+3. Save the restic password in a password manager as well. If the NAS dies, the backups
+   cannot be decrypted without it.
+4. Choose what goes offsite with `backup_datasets` in `group_vars/nas/main.yml`.
+5. Optional: set `backup_healthcheck_url` to a [healthchecks.io](https://healthchecks.io) check
+   so you get alerted when a backup fails or stops running.
+
+### Alerts
+
+1. Install the [ntfy](https://ntfy.sh) app on your phone and subscribe to a topic with a long,
+   random name (anyone who knows the name can read it). Or self-host ntfy and use a token.
+2. Set `vault_ntfy_url` (and `vault_ntfy_token` if needed) in the vault.
+3. The first playbook run sends a test alert; if it never arrives, check `journalctl -t nas-notify`.
+
 ## 5. Run
 
 ```bash
@@ -64,3 +82,44 @@ run on a fresh server can report failures that a real run would not hit.
 - SMB: `smb://nas.local/media` (macOS) or `\\nas.local\media` (Windows)
 - Linux: `sudo mount -t cifs //nas.local/media /mnt/media -o username=nasuser`
 - Uptime Kuma: `http://nas.local:3001`
+- Netdata (live metrics): `http://nas.local:19999`
+
+## 7. Backups and restores
+
+The playbook creates the restic repository on first run, then a timer backs up daily and
+another verifies a sample of the repository weekly.
+
+```bash
+sudo systemctl start nas-backup              # run a backup now
+journalctl -u nas-backup -e                  # see how it went
+systemctl list-timers 'nas-backup*'          # next scheduled runs
+sudo nas-restic snapshots                    # list backups
+```
+
+Backups are read from a ZFS snapshot, so paths in the repository look like
+`/tank/documents/.zfs/snapshot/restic-backup/...`. To restore:
+
+```bash
+sudo nas-restic restore latest --target /tmp/restore \
+  --include /tank/documents/.zfs/snapshot/restic-backup/taxes
+```
+
+!!! tip
+    For recent mistakes, local ZFS snapshots are faster: browse
+    `/tank/documents/.zfs/snapshot/` and copy the file back. Use restic when the pool is gone.
+
+Test a restore every few months; a backup you have never restored is a guess.
+
+## 8. Alerts
+
+You get a phone alert when:
+
+- a disk reports SMART problems, fails a self-test or runs hot (smartd)
+- a pool degrades, a disk faults, or a scrub or resilver finishes (ZED)
+- a backup, backup check, snapshot job, smartd or ZED fails (systemd)
+
+```bash
+echo "hello" | sudo nas-notify "Test alert"           # send one by hand
+sudo systemctl start nas-unit-failed@test.service    # test the failed-job path
+journalctl -t nas-notify                             # every alert is also logged here
+```

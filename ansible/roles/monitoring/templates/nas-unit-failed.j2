@@ -1,0 +1,9 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Alert with the end of a failed unit's log; started by nas-unit-failed@<unit>.service
+set -euo pipefail
+
+readonly UNIT="${1:?usage: nas-unit-failed UNIT}"
+
+journalctl -u "$UNIT" -n 25 --no-pager -o cat |
+  /usr/local/sbin/nas-notify "${UNIT} failed on $(hostname)" high

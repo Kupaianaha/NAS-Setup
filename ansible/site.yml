@@ -7,7 +7,11 @@
       tags: [base]
     - role: storage
       tags: [storage]
+    - role: monitoring
+      tags: [monitoring]
     - role: samba
       tags: [samba]
     - role: docker
       tags: [docker]
+    - role: backup
+      tags: [backup]

@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Send an alert that %i failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nas-unit-failed %i

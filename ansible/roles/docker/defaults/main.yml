@@ -5,3 +5,6 @@ docker_appdata_root: /srv/appdata
 # Names of directories under compose/ to deploy
 docker_stacks: []
 docker_compose_source: "{{ playbook_dir }}/../compose"
+# Ports for host-network stacks, opened to the LAN only (bridged ports bypass UFW anyway)
+docker_firewall_ports: []
+docker_lan_cidr: "{{ nas_lan_cidr }}"

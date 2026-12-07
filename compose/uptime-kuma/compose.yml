@@ -1,0 +1,14 @@
+---
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - ${APPDATA}:/app/data
+    # Docker publishes ports through its own iptables rules, bypassing UFW,
+    # so this is reachable from the whole LAN regardless of firewall policy
+    ports:
+      - "3001:3001"

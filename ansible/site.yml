@@ -1,0 +1,13 @@
+---
+- name: Configure NAS
+  hosts: nas
+  become: true
+  roles:
+    - role: base
+      tags: [base]
+    - role: storage
+      tags: [storage]
+    - role: samba
+      tags: [samba]
+    - role: docker
+      tags: [docker]

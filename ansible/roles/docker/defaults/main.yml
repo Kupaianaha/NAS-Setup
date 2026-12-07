@@ -1,0 +1,7 @@
+---
+docker_users: []
+docker_stacks_dir: /opt/stacks
+docker_appdata_root: /srv/appdata
+# Names of directories under compose/ to deploy
+docker_stacks: []
+docker_compose_source: "{{ playbook_dir }}/../compose"

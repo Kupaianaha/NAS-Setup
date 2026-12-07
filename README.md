@@ -1,90 +1,50 @@
-#  NAS-Setup
+# NAS-Setup
 
-> Configuration files, scripts, and documentation for setting up and managing a Network Attached Storage (NAS) system.
+> Ansible and Docker Compose configuration for a home NAS: Ubuntu Server, ZFS, Samba and containerized apps, rebuildable from this repo.
 
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Hardware](#hardware)
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [Usage](#usage)
-- [Contributing](#contributing)
-- [License](#license)
-
----
+[![Lint](https://github.com/Kupaianaha/NAS-Setup/actions/workflows/lint.yml/badge.svg)](https://github.com/Kupaianaha/NAS-Setup/actions/workflows/lint.yml)
+[![Docs](https://github.com/Kupaianaha/NAS-Setup/actions/workflows/docs.yml/badge.svg)](https://github.com/Kupaianaha/NAS-Setup/actions/workflows/docs.yml)
 
 ## Overview
 
-A brief description of your NAS setup — what it's used for, who it's for, and any goals or design decisions behind it.
-
----
+| Layer | Choice |
+|-------|--------|
+| OS | Ubuntu Server LTS |
+| Storage | ZFS pool with per-purpose datasets, sanoid snapshots |
+| File sharing | Samba (SMB3, LAN only) |
+| Apps | Docker Compose stacks in [`compose/`](compose/) |
+| Provisioning | Ansible playbook in [`ansible/`](ansible/) |
 
 ## Hardware
 
-| Component  | Details                  |
-|------------|--------------------------|
-| Board      | e.g. Raspberry Pi 4      |
-| CPU        | e.g. Quad-core ARM       |
-| RAM        | e.g. 8GB                 |
-| Storage    | e.g. 4x 4TB HDD (RAID 5) |
-| OS         | e.g. TrueNAS / OMV       |
+| Component | Details |
+|-----------|---------|
+| Board / CPU | TBD |
+| RAM | TBD (ECC recommended for ZFS) |
+| Boot drive | TBD (small SSD) |
+| Data drives | TBD |
 
----
-
-## Prerequisites
-
-- [ ] List any software or tools required before setup
-- [ ] e.g. Docker, SSH access, specific OS version
-
----
-
-## Installation
+## Quick start
 
 ```bash
-# Clone this repository
-git clone https://github.com/your-username/NAS-Setup.git
-cd NAS-Setup
-
-# Run setup script (if applicable)
-./setup.sh
+git clone git@github.com:Kupaianaha/NAS-Setup.git && cd NAS-Setup
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cd ansible
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook site.yml --ask-vault-pass --ask-become-pass --check --diff
 ```
 
----
+First-time setup (OS install, creating the ZFS pool, secrets) is in [docs/getting-started.md](docs/getting-started.md).
+Design and layout are in [docs/architecture.md](docs/architecture.md).
 
-## Configuration
-
-Describe the main configuration steps or link to config files in the repo.
-
-```yaml
-# Example config snippet
-shares:
-  - name: media
-    path: /mnt/data/media
-    read_only: false
-```
-
----
-
-## Usage
-
-Explain how to use the NAS once set up — accessing shares, running scripts, etc.
+## Development
 
 ```bash
-# Example: mount a share
-mount -t cifs //nas-ip/share /mnt/nas -o username=user
+yamllint --strict .
+ansible-lint
+mkdocs serve
 ```
-
----
-
-## Contributing
-
-Pull requests are welcome! For major changes, please open an issue first to discuss what you'd like to change.
-
----
 
 ## License
 

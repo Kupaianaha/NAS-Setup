@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+{% for dataset in storage_datasets if dataset.snapshots | default(false) %}
+[{{ storage_pool }}/{{ dataset.name }}]
+  use_template = default
+
+{% endfor %}
+[template_default]
+  autosnap = yes
+  autoprune = yes
+  hourly = {{ storage_snapshot_retention.hourly }}
+  daily = {{ storage_snapshot_retention.daily }}
+  monthly = {{ storage_snapshot_retention.monthly }}
+  yearly = 0

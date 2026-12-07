@@ -1,0 +1,8 @@
+---
+samba_workgroup: WORKGROUP
+samba_group: nasusers
+samba_lan_cidr: 192.168.1.0/24
+# Each entry: name, password (from vault)
+samba_users: []
+# Each entry: name, path, valid_users, optional comment and read_only
+samba_shares: []

@@ -1,0 +1,5 @@
+---
+# Copy to vault.yml, set real values, then run: ansible-vault encrypt group_vars/nas/vault.yml
+# CI rejects an unencrypted vault.yml
+vault_samba_passwords:
+  nasuser: change-me

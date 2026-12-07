@@ -1,0 +1,69 @@
+---
+- name: Install Samba
+  ansible.builtin.apt:
+    name: samba
+    state: present
+
+- name: Create share group
+  ansible.builtin.group:
+    name: "{{ samba_group }}"
+    state: present
+
+- name: Create share users without a login shell
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    groups: ["{{ samba_group }}"]
+    append: true
+    shell: /usr/sbin/nologin
+    create_home: false
+  loop: "{{ samba_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: List existing Samba accounts
+  ansible.builtin.command: pdbedit -L
+  register: samba_existing
+  changed_when: false
+  check_mode: false
+
+# Only new accounts get a password; rotate existing ones by hand with smbpasswd
+- name: Add missing Samba accounts
+  ansible.builtin.shell:
+    cmd: set -o pipefail && printf '%s\n%s\n' "$SMB_PASS" "$SMB_PASS" | smbpasswd -s -a {{ item.name | quote }}
+    executable: /bin/bash
+  environment:
+    SMB_PASS: "{{ item.password }}"
+  loop: "{{ samba_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.name not in (samba_existing.stdout_lines | map('regex_replace', ':.*$', '') | list)
+  changed_when: true
+  no_log: true
+
+- name: Create share directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    group: "{{ samba_group }}"
+    mode: "2775"
+  loop: "{{ samba_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Configure Samba
+  ansible.builtin.template:
+    src: smb.conf.j2
+    dest: /etc/samba/smb.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: testparm -s %s
+  notify: Restart smbd
+
+- name: Allow SMB from the LAN
+  community.general.ufw:
+    rule: allow
+    port: "445"
+    proto: tcp
+    from_ip: "{{ samba_lan_cidr }}"
+    comment: samba

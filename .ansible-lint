@@ -1,0 +1,9 @@
+---
+profile: production
+project_dir: ansible
+exclude_paths:
+  - .github/
+  - .venv/
+  - ansible/collections/
+  - compose/
+  - mkdocs.yml

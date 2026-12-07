@@ -1,0 +1,40 @@
+---
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Reject an unencrypted vault
+        run: |
+          vault=ansible/group_vars/nas/vault.yml
+          if [ -f "$vault" ] && ! head -n1 "$vault" | grep -q '^\$ANSIBLE_VAULT'; then
+            echo "::error file=$vault::vault.yml is not encrypted"
+            exit 1
+          fi
+      - run: yamllint --strict .
+      - name: Install collections
+        working-directory: ansible
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Syntax check
+        working-directory: ansible
+        run: ansible-playbook site.yml --syntax-check
+      - run: ansible-lint
+      - name: Validate compose files
+        run: |
+          for file in compose/*/compose.yml; do
+            APPDATA=/tmp TZ=UTC docker compose -f "$file" config --quiet
+          done

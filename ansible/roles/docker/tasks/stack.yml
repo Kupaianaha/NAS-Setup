@@ -1,0 +1,23 @@
+---
+- name: Copy compose files for {{ docker_stack }}
+  ansible.builtin.copy:
+    src: "{{ docker_compose_source }}/{{ docker_stack }}/"
+    dest: "{{ docker_stacks_dir }}/{{ docker_stack }}/"
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+
+- name: Write environment file for {{ docker_stack }}
+  ansible.builtin.template:
+    src: stack.env.j2
+    dest: "{{ docker_stacks_dir }}/{{ docker_stack }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Start {{ docker_stack }}
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_stacks_dir }}/{{ docker_stack }}"
+    state: present
+    pull: missing

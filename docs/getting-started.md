@@ -59,6 +59,13 @@ ansible-vault encrypt group_vars/nas/vault.yml
 5. Optional: set `backup_healthcheck_url` to a [healthchecks.io](https://healthchecks.io) check
    so you get alerted when a backup fails or stops running.
 
+### Alerts
+
+1. Install the [ntfy](https://ntfy.sh) app on your phone and subscribe to a topic with a long,
+   random name (anyone who knows the name can read it). Or self-host ntfy and use a token.
+2. Set `vault_ntfy_url` (and `vault_ntfy_token` if needed) in the vault.
+3. The first playbook run sends a test alert; if it never arrives, check `journalctl -t nas-notify`.
+
 ## 5. Run
 
 ```bash
@@ -75,6 +82,7 @@ run on a fresh server can report failures that a real run would not hit.
 - SMB: `smb://nas.local/media` (macOS) or `\\nas.local\media` (Windows)
 - Linux: `sudo mount -t cifs //nas.local/media /mnt/media -o username=nasuser`
 - Uptime Kuma: `http://nas.local:3001`
+- Netdata (live metrics): `http://nas.local:19999`
 
 ## 7. Backups and restores
 
@@ -101,3 +109,17 @@ sudo nas-restic restore latest --target /tmp/restore \
     `/tank/documents/.zfs/snapshot/` and copy the file back. Use restic when the pool is gone.
 
 Test a restore every few months; a backup you have never restored is a guess.
+
+## 8. Alerts
+
+You get a phone alert when:
+
+- a disk reports SMART problems, fails a self-test or runs hot (smartd)
+- a pool degrades, a disk faults, or a scrub or resilver finishes (ZED)
+- a backup, backup check, snapshot job, smartd or ZED fails (systemd)
+
+```bash
+echo "hello" | sudo nas-notify "Test alert"           # send one by hand
+sudo systemctl start nas-unit-failed@test.service    # test the failed-job path
+journalctl -t nas-notify                             # every alert is also logged here
+```

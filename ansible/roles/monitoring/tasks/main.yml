@@ -1,0 +1,95 @@
+---
+- name: Require an alert destination
+  ansible.builtin.assert:
+    that: monitoring_ntfy_url | length > 0
+    fail_msg: Set monitoring_ntfy_url (see docs/getting-started.md)
+    quiet: true
+
+- name: Write ntfy credentials
+  ansible.builtin.template:
+    src: nas-notify.env.j2
+    dest: /etc/nas-notify.env
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+  no_log: true
+  notify: Send test alert
+
+- name: Install alert scripts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /usr/local/sbin/{{ item }}
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - nas-notify
+    - nas-smartd-notify
+    - nas-unit-failed
+
+- name: Install failed-unit alert service
+  ansible.builtin.template:
+    src: nas-unit-failed@.service.j2
+    dest: /etc/systemd/system/nas-unit-failed@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Create drop-in directories for watched units
+  ansible.builtin.file:
+    path: /etc/systemd/system/{{ item }}.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ monitoring_watch_units }}"
+
+- name: Alert when watched units fail
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/{{ item }}.d/10-nas-notify.conf
+    content: |
+      [Unit]
+      OnFailure=nas-unit-failed@%n.service
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ monitoring_watch_units }}"
+  notify: Reload systemd
+
+- name: Configure smartd
+  ansible.builtin.template:
+    src: smartd.conf.j2
+    dest: /etc/smartd.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart smartd
+
+# ZED only knows how to email; pointing its mail program at nas-notify reuses
+# the stock zedlets (pool faults, scrub results) without depending on the
+# OpenZFS version having native ntfy support
+- name: Route ZFS event alerts through nas-notify
+  ansible.builtin.lineinfile:
+    path: /etc/zfs/zed.d/zed.rc
+    regexp: ^#?\s*{{ item.key }}=
+    line: "{{ item.key }}={{ item.value }}"
+  loop: "{{ monitoring_zed_settings | dict2items }}"
+  vars:
+    monitoring_zed_settings:
+      ZED_EMAIL_ADDR: '"root"'
+      ZED_EMAIL_PROG: '"/usr/local/sbin/nas-notify"'
+      ZED_EMAIL_OPTS: >-
+        "'@SUBJECT@'"
+      ZED_NOTIFY_VERBOSE: "{{ monitoring_zed_verbose | int }}"
+  notify: Restart zed
+
+- name: Enable smartd and ZED
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - smartmontools.service
+    - zfs-zed.service

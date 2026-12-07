@@ -1,0 +1,7 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# smartd -M exec hook: smartd describes the problem in SMARTD_* variables
+set -euo pipefail
+
+printf '%s\n' "${SMARTD_FULLMESSAGE:-${SMARTD_MESSAGE:-no details}}" |
+  /usr/local/sbin/nas-notify "${SMARTD_SUBJECT:-SMART warning on $(hostname)}" high

@@ -11,3 +11,8 @@ vault_restic_repository: s3:https://s3.us-west-004.backblazeb2.com/your-bucket
 vault_restic_env:
   AWS_ACCESS_KEY_ID: your-b2-key-id
   AWS_SECRET_ACCESS_KEY: your-b2-application-key
+
+# Alerts: pick a long random topic name; anyone who knows it can read your alerts
+vault_ntfy_url: https://ntfy.sh/replace-with-a-long-random-topic
+# Optional, for a self-hosted or reserved topic
+# vault_ntfy_token: tk_xxxxxxxx

@@ -1,0 +1,34 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Send an alert to ntfy and the journal: `echo details | nas-notify TITLE [PRIORITY]`
+# ZED calls this as its mail program; smartd and failed systemd units reach it via hooks
+set -euo pipefail
+
+# ntfy turns larger messages into file attachments
+readonly MAX_BODY_BYTES=4000
+
+set -a
+# shellcheck source=/dev/null
+source /etc/nas-notify.env
+set +a
+
+main() {
+  if (( $# < 1 )); then
+    echo "usage: nas-notify TITLE [PRIORITY] < body" >&2
+    exit 2
+  fi
+  local -r title="${1//$'\n'/ }"
+  local -r priority="${2:-default}"
+  local body
+  body=$(head -c "$MAX_BODY_BYTES")
+  [[ -n "$body" ]] || body="$title"
+
+  logger -t nas-notify -- "${title}: ${body}"
+
+  local headers=(-H "Title: ${title}" -H "Priority: ${priority}")
+  [[ -z "$NTFY_TOKEN" ]] || headers+=(-H "Authorization: Bearer ${NTFY_TOKEN}")
+  # Send the body on stdin so text starting with @ is never read as a file name
+  printf '%s' "$body" | curl -fsS -m 15 --retry 3 -o /dev/null "${headers[@]}" --data-binary @- "$NTFY_URL"
+}
+
+main "$@"

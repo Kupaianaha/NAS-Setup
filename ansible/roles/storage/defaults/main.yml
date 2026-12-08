@@ -1,5 +1,12 @@
 ---
 storage_pool: tank
+# Pool creation, used only when the pool is missing and storage_create is true
+storage_create: false
+storage_layout: mirror
+storage_disks: []
+storage_ashift: 12
+# Must equal storage_pool; nasctl create-pool sets it after typed confirmation
+storage_create_confirm: ""
 # Each entry: name, snapshots (bool), optional properties (dict of ZFS properties)
 storage_datasets: []
 storage_default_properties:

@@ -1,4 +1,5 @@
 ---
+# Variables come from generated/inventory.yml, written by nasctl from nas.toml
 - name: Configure NAS
   hosts: nas
   become: true
@@ -9,9 +10,13 @@
       tags: [storage]
     - role: monitoring
       tags: [monitoring]
+      when: nas_alerts_enabled | default(false)
     - role: samba
       tags: [samba]
+      when: nas_samba_enabled | default(false)
     - role: docker
       tags: [docker]
+      when: nas_docker_enabled | default(false)
     - role: backup
       tags: [backup]
+      when: nas_backup_enabled | default(false)

@@ -1,4 +1,8 @@
 ---
+# Read by nasctl: host-network apps list the ports UFW must open to the LAN
+x-nas:
+  firewall_ports: [19999]
+
 services:
   netdata:
     image: netdata/netdata:stable

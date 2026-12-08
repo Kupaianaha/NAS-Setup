@@ -1,0 +1,65 @@
+---
+# zpool create erases its disks, so every check below must pass before it runs
+
+- name: Check that each pool disk exists
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ storage_disks }}"
+  register: storage_disk_stats
+
+- name: Require every pool disk to be present
+  ansible.builtin.assert:
+    that: item.stat.exists
+    fail_msg: "{{ item.item }} not found on the server (check ls -l /dev/disk/by-id/)"
+    quiet: true
+  loop: "{{ storage_disk_stats.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+# wipefs only lists signatures without --all; it reports partition tables,
+# filesystems, RAID members and old ZFS labels
+- name: Look for signatures on pool disks
+  ansible.builtin.command: wipefs --noheadings {{ item | quote }}
+  loop: "{{ storage_disks }}"
+  register: storage_disk_signatures
+  changed_when: false
+  check_mode: false
+
+- name: Look for partitions on pool disks
+  ansible.builtin.command: lsblk --noheadings --output NAME {{ item | quote }}
+  loop: "{{ storage_disks }}"
+  register: storage_disk_partitions
+  changed_when: false
+  check_mode: false
+
+- name: Require blank disks
+  ansible.builtin.assert:
+    that:
+      - item.0.stdout | trim | length == 0
+      - item.1.stdout_lines | length == 1
+    fail_msg: >-
+      {{ item.0.item }} is not blank (partitions or signatures found). Refusing to erase it;
+      wipe it yourself only if you are sure nothing on it is needed.
+    quiet: true
+  loop: "{{ storage_disk_signatures.results | zip(storage_disk_partitions.results) | list }}"
+  loop_control:
+    label: "{{ item.0.item }}"
+
+- name: Require typed confirmation
+  ansible.builtin.assert:
+    that: storage_create_confirm == storage_pool
+    fail_msg: >-
+      Pool '{{ storage_pool }}' does not exist and creating it erases the disks.
+      Run `nasctl create-pool` to confirm.
+  # A dry run skips zpool create anyway, so `nasctl plan` can still preview everything else
+  when: not ansible_check_mode
+
+- name: Create pool
+  ansible.builtin.command:
+    cmd: >-
+      zpool create -o ashift={{ storage_ashift }}
+      {% for name, value in storage_default_properties.items() %}-O {{ name }}={{ value | quote }} {% endfor %}
+      {{ storage_pool | quote }}
+      {{ '' if storage_layout == 'single' else storage_layout }}
+      {{ storage_disks | map('quote') | join(' ') }}
+  changed_when: true

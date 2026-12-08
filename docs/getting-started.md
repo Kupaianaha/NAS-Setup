@@ -2,89 +2,110 @@
 
 ## 1. Install the server
 
-1. Install Ubuntu Server LTS on the boot drive (keep data drives untouched).
+1. Install Ubuntu Server 24.04 or 26.04 LTS on the boot drive (leave the data drives alone).
 2. Create an admin user during install and enable OpenSSH.
-3. From your workstation, copy your key: `ssh-copy-id admin@nas.local`.
+3. To run from a workstation, copy your key: `ssh-copy-id admin@nas.local`.
 
 !!! warning
-    The `base` role disables SSH password login and only allows SSH from `nas_lan_cidr`.
-    It refuses to run if the admin user has no `authorized_keys`.
+    Unless `ssh_password_auth = true`, the `base` role turns off SSH password login and only
+    allows SSH from `lan_cidr`. It refuses to do so if the admin user has no `authorized_keys`.
 
-## 2. Create the ZFS pool (manual, one time)
+## 2. Install nasctl
 
-Pool creation erases the disks, so Ansible never does it. Use stable disk IDs, not `/dev/sdX`:
+Pick where to run it. Both use the same steps.
 
-```bash
-ls -l /dev/disk/by-id/
-# Example: two-disk mirror
-sudo zpool create -o ashift=12 tank mirror \
-  /dev/disk/by-id/ata-DISK_A /dev/disk/by-id/ata-DISK_B
-```
-
-| Layout | Usable space | Survives |
-|--------|--------------|----------|
-| mirror (2 disks) | 50% | 1 disk failure |
-| raidz1 (3+ disks) | N-1 disks | 1 disk failure |
-| raidz2 (4+ disks) | N-2 disks | 2 disk failures |
-
-## 3. Set up your workstation
+- **From a workstation** (over SSH): clone the repo on your laptop.
+- **On the NAS itself**: clone the repo on the NAS and add `--local` to `plan`, `apply` and
+  `create-pool`.
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-cd ansible
-ansible-galaxy collection install -r requirements.yml
+git clone https://github.com/Kupaianaha/NAS-Setup.git && cd NAS-Setup
+./bootstrap.sh
+source .venv/bin/activate
 ```
 
-## 4. Configure
-
-- `ansible/inventory.yml`: host address and admin user
-- `ansible/group_vars/nas/main.yml`: LAN subnet, pool name, datasets, shares, stacks
-- Secrets:
+## 3. Describe the NAS
 
 ```bash
-cp group_vars/nas/vault.yml.example group_vars/nas/vault.yml
-$EDITOR group_vars/nas/vault.yml
-ansible-vault encrypt group_vars/nas/vault.yml
+nasctl init        # copies nas.example.toml to nas.toml
+$EDITOR nas.toml
+nasctl validate
 ```
+
+Every option is commented in the file. Editors with TOML schema support (e.g. VS Code with
+Even Better TOML) autocomplete and check it against `nas.schema.json`.
+
+Find stable disk names with `ls -l /dev/disk/by-id/` on the NAS (use the whole-disk entries,
+not `-part1`). Pick a layout:
+
+| Layout | Disks | Usable space | Survives |
+|--------|-------|--------------|----------|
+| single | 1 | 100% | nothing |
+| mirror | 2+ | one disk | all but one disk |
+| raidz1 | 3+ | N-1 disks | 1 disk failure |
+| raidz2 | 4+ | N-2 disks | 2 disk failures |
+| raidz3 | 5+ | N-3 disks | 3 disk failures |
+
+## 4. Add secrets
+
+```bash
+nasctl secrets edit
+```
+
+The first time, this creates `ansible/group_vars/nas/vault.yml` with exactly the entries your
+config needs, asks for a vault password, and opens it in your editor. Replace every `change-me`.
+`nasctl secrets template` prints the entries again after you enable more features.
 
 ### Offsite backups
 
 1. Create a private Backblaze B2 bucket and an application key limited to that bucket
-   (any restic backend works; set `vault_restic_repository` to match).
-2. Fill in `vault_restic_repository`, `vault_restic_password` and `vault_restic_env` in the vault.
+   (any restic backend works; set `[backup] repository` to match).
+2. Put the key in `vault_restic_env` and a strong `vault_restic_password` in the vault.
 3. Save the restic password in a password manager as well. If the NAS dies, the backups
    cannot be decrypted without it.
-4. Choose what goes offsite with `backup_datasets` in `group_vars/nas/main.yml`.
-5. Optional: set `backup_healthcheck_url` to a [healthchecks.io](https://healthchecks.io) check
-   so you get alerted when a backup fails or stops running.
+4. Choose what goes offsite with `backup = true` on each dataset.
+5. Optional: set `healthcheck_url` under `[backup]` to a [healthchecks.io](https://healthchecks.io)
+   check so you hear about backups that fail or stop running.
 
 ### Alerts
 
 1. Install the [ntfy](https://ntfy.sh) app on your phone and subscribe to a topic with a long,
    random name (anyone who knows the name can read it). Or self-host ntfy and use a token.
 2. Set `vault_ntfy_url` (and `vault_ntfy_token` if needed) in the vault.
-3. The first playbook run sends a test alert; if it never arrives, check `journalctl -t nas-notify`.
+3. The first run sends a test alert; if it never arrives, check `journalctl -t nas-notify`.
 
-## 5. Run
+## 5. Create the pool
+
+Skip this if the pool already exists.
+
+1. Set `create = true` under `[storage]`.
+2. Run `nasctl create-pool -K` (add `--local` on the NAS).
+
+It lists the disks, asks you to type the pool name, and then the server checks that every disk
+is present and blank. A disk with partitions or any filesystem, RAID or ZFS signature stops the
+run before anything is written.
+
+## 6. Run
 
 ```bash
-ansible-playbook site.yml --ask-vault-pass --ask-become-pass --check --diff  # dry run
-ansible-playbook site.yml --ask-vault-pass --ask-become-pass
-ansible-playbook site.yml --ask-vault-pass --ask-become-pass --tags samba  # one role
+nasctl plan -K                  # dry run: show what would change
+nasctl apply -K                 # configure the NAS
+nasctl apply -K --tags samba    # one part only; any ansible-playbook option works
 ```
 
-Some tasks depend on packages installed earlier in the run, so the very first `--check`
-run on a fresh server can report failures that a real run would not hit.
+`-K` asks for the admin user's sudo password; leave it out if sudo needs none (or when running
+`sudo nasctl apply --local` as root). nasctl asks for the vault password whenever the vault exists.
+The first `plan` on a fresh server can report failures a real run would not hit, because some
+checks depend on packages that `apply` installs first.
 
-## 6. Use it
+## 7. Use it
 
 - SMB: `smb://nas.local/media` (macOS) or `\\nas.local\media` (Windows)
 - Linux: `sudo mount -t cifs //nas.local/media /mnt/media -o username=nasuser`
 - Uptime Kuma: `http://nas.local:3001`
 - Netdata (live metrics): `http://nas.local:19999`
 
-## 7. Backups and restores
+## 8. Backups and restores
 
 The playbook creates the restic repository on first run, then a timer backs up daily and
 another verifies a sample of the repository weekly.
@@ -110,7 +131,7 @@ sudo nas-restic restore latest --target /tmp/restore \
 
 Test a restore every few months; a backup you have never restored is a guess.
 
-## 8. Alerts
+## 9. Alerts
 
 You get a phone alert when:
 

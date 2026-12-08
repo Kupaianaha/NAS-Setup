@@ -1,6 +1,7 @@
 ---
 site_name: NAS-Setup
-site_description: Ansible and Docker Compose configuration for a home NAS
+site_description: Describe a home NAS in one TOML file and deploy it with Ansible
+site_url: https://kupaianaha.github.io/NAS-Setup/
 repo_url: https://github.com/Kupaianaha/NAS-Setup
 strict: true
 
@@ -16,7 +17,12 @@ markdown_extensions:
   - toc:
       permalink: true
   - pymdownx.highlight
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      # Pass mermaid blocks through untouched so Material renders them as diagrams
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
 
 nav:
   - Home: index.md

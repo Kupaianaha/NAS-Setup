@@ -1,8 +1,27 @@
 ---
 - name: Require a supported OS
   ansible.builtin.assert:
-    that: ansible_distribution == "Ubuntu"
-    fail_msg: Only Ubuntu Server LTS is supported (ZFS ships in its kernel)
+    that:
+      - ansible_distribution == "Ubuntu"
+      - ansible_distribution_version in base_supported_versions
+    fail_msg: >-
+      Found {{ ansible_distribution }} {{ ansible_distribution_version }}; supported:
+      Ubuntu {{ base_supported_versions | join(', ') }}
+
+# Catch running against the wrong box or a config that was not updated after an upgrade
+- name: Require the OS named in nas.toml
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == base_os_distribution
+      - ansible_distribution_version == base_os_version
+    fail_msg: >-
+      nas.toml says {{ base_os_distribution }} {{ base_os_version }} but the server runs
+      {{ ansible_distribution }} {{ ansible_distribution_version }}
+  when: base_os_version | length > 0
+
+- name: Set hostname
+  ansible.builtin.hostname:
+    name: "{{ base_hostname }}"
 
 - name: Install base packages
   ansible.builtin.apt:

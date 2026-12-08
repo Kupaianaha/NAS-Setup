@@ -45,8 +45,8 @@ docs/                      this site (MkDocs Material)
   updates. The playbook stops if the server's release differs from `system.os`.
 - **ZFS**: checksums catch silent corruption; snapshots give cheap point-in-time recovery.
   Datasets default to `compression=lz4`, `atime=off`, `xattr=sa`, `acltype=posixacl`.
-- **Sanoid** takes and prunes snapshots for datasets with `snapshots: true`.
-  Ubuntu's `zfsutils-linux` already schedules a monthly scrub.
+- **Sanoid** takes and prunes snapshots for datasets with `snapshots = true`, keeping 24 hourly,
+  30 daily and 6 monthly. Ubuntu's `zfsutils-linux` already schedules a monthly scrub.
 - **Pool creation is guarded**: it needs `create = true` in nas.toml, every disk must be blank
   (no partitions, no filesystem, RAID or ZFS signatures), and `nasctl create-pool` makes you type
   the pool name. Anything less and the playbook stops before touching a disk.
@@ -59,7 +59,8 @@ docs/                      this site (MkDocs Material)
   files are captured at one point in time (safe for app databases) and restic sees stable paths
   for fast incremental runs. `nas-backup` also applies retention (7 daily, 4 weekly, 12 monthly
   by default); a weekly `restic check` reads back 5% of the data to catch corruption.
-  Media is excluded by default because it is large and usually replaceable.
+  Only datasets with `backup = true` go offsite; the example leaves media out because it is large
+  and usually replaceable.
 - **Alerts** go through one command, `nas-notify`, which posts to ntfy and logs to the journal.
   smartd calls it through an exec hook; ZED uses it as its "mail program", which reuses the stock
   ZFS event scripts on any OpenZFS version; watched systemd units get an `OnFailure=` drop-in.
@@ -77,7 +78,7 @@ docs/                      this site (MkDocs Material)
      firewall_ports: [8080]
    ```
 3. Add `<name>` to `[apps] enabled` in nas.toml.
-4. Run `nasctl apply --tags docker`.
+4. Run `nasctl apply -K --tags docker`.
 
 !!! note
     Ports published by Docker bypass UFW, so any published port is reachable from the whole LAN.

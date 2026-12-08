@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nasctl"
-version = "0.1.0"
+version = "0.2.0"
 description = "Describe a home NAS in one TOML file and deploy it with Ansible"
 readme = "README.md"
 license = "MIT"

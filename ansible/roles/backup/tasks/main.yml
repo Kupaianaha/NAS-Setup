@@ -5,7 +5,9 @@
       - backup_repository | length > 0
       - backup_password | length > 0
       - backup_datasets | length > 0
-    fail_msg: Set backup_repository, backup_password and backup_datasets (see docs/getting-started.md)
+    fail_msg: >-
+      Set [backup] repository and backup = true on a dataset in nas.toml, and
+      vault_restic_password with nasctl secrets edit (see docs/getting-started.md)
     quiet: true
 
 - name: Install restic

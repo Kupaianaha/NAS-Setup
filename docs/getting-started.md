@@ -4,11 +4,15 @@
 
 1. Install Ubuntu Server 24.04 or 26.04 LTS on the boot drive (leave the data drives alone).
 2. Create an admin user during install and enable OpenSSH.
-3. To run from a workstation, copy your key: `ssh-copy-id admin@nas.local`.
+3. Give the NAS a fixed IP address, for example with a DHCP reservation in your router.
+   These docs use `192.168.1.50`; replace it with yours.
+4. Copy your SSH key to it (run `ssh-keygen` first if you have none):
+   `ssh-copy-id admin@192.168.1.50`. Do this even when running nasctl on the NAS itself.
 
 !!! warning
-    Unless `ssh_password_auth = true`, the `base` role turns off SSH password login and only
-    allows SSH from `lan_cidr`. It refuses to do so if the admin user has no `authorized_keys`.
+    The firewall only allows SSH from `lan_cidr`. Unless `ssh_password_auth = true`, the `base`
+    role also turns off SSH password login; it refuses to do so if the admin user has no
+    `authorized_keys`, so you cannot lock yourself out.
 
 ## 2. Install nasctl
 
@@ -17,6 +21,8 @@ Pick where to run it. Both use the same steps.
 - **From a workstation** (over SSH): clone the repo on your laptop.
 - **On the NAS itself**: clone the repo on the NAS and add `--local` to `plan`, `apply` and
   `create-pool`.
+
+Requires git and Python 3.12 or newer (Ubuntu 24.04 and later ship it).
 
 ```bash
 git clone https://github.com/Kupaianaha/NAS-Setup.git && cd NAS-Setup
@@ -32,8 +38,9 @@ $EDITOR nas.toml
 nasctl validate
 ```
 
-Every option is commented in the file. Editors with TOML schema support (e.g. VS Code with
-Even Better TOML) autocomplete and check it against `nas.schema.json`.
+Every option is in the file, with optional ones commented out at their defaults. Editors with
+TOML schema support (e.g. VS Code with Even Better TOML) autocomplete and check it against
+`nas.schema.json`.
 
 Find stable disk names with `ls -l /dev/disk/by-id/` on the NAS (use the whole-disk entries,
 not `-part1`). Pick a layout:
@@ -56,11 +63,16 @@ The first time, this creates `ansible/group_vars/nas/vault.yml` with exactly the
 config needs, asks for a vault password, and opens it in your editor. Replace every `change-me`.
 `nasctl secrets template` prints the entries again after you enable more features.
 
+!!! note
+    Samba passwords from the vault are only used when an account is first created. To change
+    one later, run `sudo smbpasswd nasuser` on the NAS and update the vault to match.
+
 ### Offsite backups
 
 1. Create a private Backblaze B2 bucket and an application key limited to that bucket
    (any restic backend works; set `[backup] repository` to match).
-2. Put the key in `vault_restic_env` and a strong `vault_restic_password` in the vault.
+2. In the vault, put the key ID in `vault_restic_env.AWS_ACCESS_KEY_ID`, the application key
+   in `AWS_SECRET_ACCESS_KEY`, and a strong `vault_restic_password`.
 3. Save the restic password in a password manager as well. If the NAS dies, the backups
    cannot be decrypted without it.
 4. Choose what goes offsite with `backup = true` on each dataset.
@@ -93,17 +105,17 @@ nasctl apply -K                 # configure the NAS
 nasctl apply -K --tags samba    # one part only; any ansible-playbook option works
 ```
 
-`-K` asks for the admin user's sudo password; leave it out if sudo needs none (or when running
-`sudo nasctl apply --local` as root). nasctl asks for the vault password whenever the vault exists.
+`-K` asks for the admin user's sudo password; leave it out if sudo needs none. nasctl asks for
+the vault password whenever the vault exists.
 The first `plan` on a fresh server can report failures a real run would not hit, because some
 checks depend on packages that `apply` installs first.
 
 ## 7. Use it
 
-- SMB: `smb://nas.local/media` (macOS) or `\\nas.local\media` (Windows)
-- Linux: `sudo mount -t cifs //nas.local/media /mnt/media -o username=nasuser`
-- Uptime Kuma: `http://nas.local:3001`
-- Netdata (live metrics): `http://nas.local:19999`
+- SMB: `smb://192.168.1.50/media` (macOS) or `\\192.168.1.50\media` (Windows)
+- Linux: `sudo mount -t cifs //192.168.1.50/media /mnt/media -o username=nasuser`
+- Uptime Kuma: `http://192.168.1.50:3001`
+- Netdata (live metrics): `http://192.168.1.50:19999`
 
 ## 8. Backups and restores
 

@@ -59,6 +59,66 @@ flowchart LR
 | Configuration | [`nas.toml`](nas.example.toml), validated and deployed by `nasctl` |
 | Provisioning | Ansible playbook in [`ansible/`](ansible/) |
 
+## Quick start
+
+You need a machine for the NAS with a small boot drive plus the data drives, and a workstation
+(or the NAS itself) with git and Python 3.12+. Full details are in the
+[getting started guide](https://kupaianaha.github.io/NAS-Setup/getting-started/).
+
+**1. Install Ubuntu Server** 24.04 or 26.04 on the boot drive with OpenSSH enabled. Leave the
+data drives alone, give the NAS a fixed IP in your router, and copy your SSH key to it:
+
+```bash
+ssh-copy-id admin@192.168.1.50
+```
+
+**2. Install nasctl** on your workstation, or on the NAS to run everything locally:
+
+```bash
+git clone https://github.com/Kupaianaha/NAS-Setup.git && cd NAS-Setup
+./bootstrap.sh && source .venv/bin/activate
+```
+
+**3. Describe your NAS.** `nasctl init` writes `nas.toml` from the commented
+[example](nas.example.toml). Set the address, OS, disks (from `ls -l /dev/disk/by-id/` on the
+NAS), pool layout, datasets, users and apps, then check it:
+
+```bash
+nasctl init
+$EDITOR nas.toml
+nasctl validate
+```
+
+**4. Add secrets.** This creates an encrypted vault with exactly the entries your config needs
+(Samba passwords, restic password and storage keys, ntfy topic). Replace every `change-me`:
+
+```bash
+nasctl secrets edit
+```
+
+**5. Create the pool** (new disks only). Set `create = true` under `[storage]`, then run the
+command below. It lists the disks, makes you type the pool name, and refuses any disk that is not
+blank:
+
+```bash
+nasctl create-pool -K
+```
+
+**6. Deploy.** `plan` is a dry run that shows what would change; `apply` makes it so. `-K` asks
+for the admin user's sudo password. Add `--local` to any of these when running on the NAS itself.
+
+```bash
+nasctl plan -K
+nasctl apply -K
+```
+
+**7. Use it.** Connect to `smb://192.168.1.50/media` (macOS) or `\\192.168.1.50\media` (Windows),
+open Uptime Kuma at `http://192.168.1.50:3001` and Netdata at `http://192.168.1.50:19999`.
+Backups run nightly, and alerts arrive in the ntfy app on your phone, if enabled in `nas.toml`.
+
+To change anything later, edit `nas.toml` and run `nasctl apply -K` again.
+Design and layout are in [docs/architecture.md](docs/architecture.md).
+
 ## Hardware
 
 | Component | Details |
@@ -68,26 +128,13 @@ flowchart LR
 | Boot drive | TBD (small SSD) |
 | Data drives | TBD |
 
-## Quick start
-
-```bash
-git clone git@github.com:Kupaianaha/NAS-Setup.git && cd NAS-Setup
-./bootstrap.sh && source .venv/bin/activate
-nasctl init          # writes nas.toml; describe your NAS there
-nasctl validate
-nasctl secrets edit
-nasctl plan -K       # dry run; add --local when running on the NAS itself
-nasctl apply -K
-```
-
-First-time setup (OS install, pool creation, secrets) is in [docs/getting-started.md](docs/getting-started.md).
-Design and layout are in [docs/architecture.md](docs/architecture.md).
-
 ## Development
 
 ```bash
 pip install -e '.[dev]'
-pytest && mypy src tests && ruff check src tests && pylint src
+ruff check src tests && ruff format --check src tests && mypy src tests
+pylint src && pylint tests --disable=missing-function-docstring,redefined-outer-name
+pytest
 yamllint --strict . && nasctl -c nas.example.toml render && ansible-lint
 mkdocs serve
 ```

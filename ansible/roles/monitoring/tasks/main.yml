@@ -2,7 +2,7 @@
 - name: Require an alert destination
   ansible.builtin.assert:
     that: monitoring_ntfy_url | length > 0
-    fail_msg: Set monitoring_ntfy_url (see docs/getting-started.md)
+    fail_msg: Set vault_ntfy_url with nasctl secrets edit (see docs/getting-started.md)
     quiet: true
 
 - name: Write ntfy credentials

@@ -24,7 +24,7 @@ ansible/
   generated/               inventory written by nasctl (gitignored)
   group_vars/nas/vault.yml encrypted secrets
   roles/
-    base/                  packages, timezone, auto updates, SSH hardening, UFW
+    base/                  packages, timezone, auto updates, SSH hardening, UFW, mDNS
     storage/               guarded pool creation, ZFS datasets, sanoid snapshots
     samba/                 users, shares, smb.conf
     docker/                Docker Engine, deploys stacks from compose/

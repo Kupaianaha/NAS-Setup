@@ -8,6 +8,14 @@
     from_ip: "{{ base_lan_cidr }}"
     comment: ssh
 
+- name: Allow mDNS from the LAN
+  community.general.ufw:
+    rule: allow
+    port: "5353"
+    proto: udp
+    from_ip: "{{ base_lan_cidr }}"
+    comment: mdns
+
 - name: Deny incoming by default and enable firewall
   community.general.ufw:
     state: enabled

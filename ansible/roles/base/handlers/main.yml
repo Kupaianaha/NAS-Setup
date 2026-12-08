@@ -3,3 +3,9 @@
   ansible.builtin.service:
     name: ssh
     state: restarted
+
+# Avahi reads the hostname at startup, so a rename is not advertised until it restarts
+- name: Restart avahi
+  ansible.builtin.service:
+    name: avahi-daemon
+    state: restarted

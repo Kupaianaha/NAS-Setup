@@ -36,7 +36,7 @@ jobs:
       - name: Reject an unencrypted vault
         run: |
           vault=ansible/group_vars/nas/vault.yml
-          if [ -f "$vault" ] && ! head -n1 "$vault" | grep -q '^\$ANSIBLE_VAULT'; then
+          if [ -f "$vault" ] && [ "$(head -c 14 "$vault")" != "\$ANSIBLE_VAULT" ]; then
             echo "::error file=$vault::vault.yml is not encrypted"
             exit 1
           fi

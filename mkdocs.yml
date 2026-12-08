@@ -1,6 +1,7 @@
 ---
 site_name: NAS-Setup
 site_description: Describe a home NAS in one TOML file and deploy it with Ansible
+site_url: https://kupaianaha.github.io/NAS-Setup/
 repo_url: https://github.com/Kupaianaha/NAS-Setup
 strict: true
 

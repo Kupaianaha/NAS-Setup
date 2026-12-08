@@ -3,7 +3,9 @@
 > Describe your NAS in one `nas.toml`, then run `nasctl apply`. Ubuntu Server, ZFS, Samba, containerized apps, offsite backups and phone alerts, rebuildable from this repo.
 
 [![Lint](https://github.com/Kupaianaha/NAS-Setup/actions/workflows/lint.yml/badge.svg)](https://github.com/Kupaianaha/NAS-Setup/actions/workflows/lint.yml)
-[![Docs](https://github.com/Kupaianaha/NAS-Setup/actions/workflows/docs.yml/badge.svg)](https://github.com/Kupaianaha/NAS-Setup/actions/workflows/docs.yml)
+[![Docs](https://github.com/Kupaianaha/NAS-Setup/actions/workflows/docs.yml/badge.svg)](https://kupaianaha.github.io/NAS-Setup/)
+
+Documentation: **https://kupaianaha.github.io/NAS-Setup/**
 
 ## At a glance
 

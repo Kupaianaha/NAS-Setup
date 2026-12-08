@@ -112,8 +112,9 @@ nasctl plan -K
 nasctl apply -K
 ```
 
-**7. Use it.** Connect to `smb://192.168.1.50/media` (macOS) or `\\192.168.1.50\media` (Windows),
-open Uptime Kuma at `http://192.168.1.50:3001` and Netdata at `http://192.168.1.50:19999`.
+**7. Use it.** The NAS now answers to `nas.local` (its hostname, over mDNS). Connect to
+`smb://nas.local/media` (macOS) or `\\nas.local\media` (Windows), open Uptime Kuma at
+`http://nas.local:3001` and Netdata at `http://nas.local:19999`.
 Backups run nightly, and alerts arrive in the ntfy app on your phone, if enabled in `nas.toml`.
 
 To change anything later, edit `nas.toml` and run `nasctl apply -K` again.

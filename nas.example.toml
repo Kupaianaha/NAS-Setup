@@ -4,12 +4,12 @@
 # Commented-out lines show optional settings at their defaults
 
 [system]
-hostname = "nas01"
-address = "192.168.1.50"         # IP (reserve it in your router) or a name your network resolves
+hostname = "nas"                 # the LAN finds it as nas.local
+address = "192.168.1.50"         # IP (reserve it in your router); nas.local works after the first apply
 admin_user = "admin"             # sudo user created during the OS install
 os = "ubuntu-26.04"              # ubuntu-24.04 | ubuntu-26.04
 timezone = "UTC"                 # e.g. America/Los_Angeles
-lan_cidr = "192.168.1.0/24"      # SSH and SMB are only allowed from here
+lan_cidr = "192.168.1.0/24"      # SSH, SMB and mDNS are only allowed from here
 ssh_password_auth = false        # false requires an SSH key for admin_user first
 
 [storage]

@@ -5,7 +5,8 @@
 1. Install Ubuntu Server 24.04 or 26.04 LTS on the boot drive (leave the data drives alone).
 2. Create an admin user during install and enable OpenSSH.
 3. Give the NAS a fixed IP address, for example with a DHCP reservation in your router.
-   These docs use `192.168.1.50`; replace it with yours.
+   These docs use `192.168.1.50`; replace it with yours. After the first `nasctl apply` the NAS
+   is also reachable as `<hostname>.local`.
 4. Copy your SSH key to it (run `ssh-keygen` first if you have none):
    `ssh-copy-id admin@192.168.1.50`. Do this even when running nasctl on the NAS itself.
 
@@ -112,10 +113,14 @@ checks depend on packages that `apply` installs first.
 
 ## 7. Use it
 
-- SMB: `smb://192.168.1.50/media` (macOS) or `\\192.168.1.50\media` (Windows)
-- Linux: `sudo mount -t cifs //192.168.1.50/media /mnt/media -o username=nasuser`
-- Uptime Kuma: `http://192.168.1.50:3001`
-- Netdata (live metrics): `http://192.168.1.50:19999`
+The NAS advertises itself as `<hostname>.local` over mDNS (Avahi), and its shares appear in
+the macOS Finder sidebar. macOS, Windows 10+ and most Linux desktops resolve `.local` names; if
+yours does not, use the IP instead.
+
+- SMB: `smb://nas.local/media` (macOS) or `\\nas.local\media` (Windows)
+- Linux: `sudo mount -t cifs //nas.local/media /mnt/media -o username=nasuser`
+- Uptime Kuma: `http://nas.local:3001`
+- Netdata (live metrics): `http://nas.local:19999`
 
 ## 8. Backups and restores
 

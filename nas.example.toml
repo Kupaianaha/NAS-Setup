@@ -1,0 +1,61 @@
+#:schema ./nas.schema.json
+# Describe the NAS here, then run: nasctl validate && nasctl plan && nasctl apply
+# Secrets (passwords, keys) never go in this file: run `nasctl secrets edit`
+
+[system]
+hostname = "nas01"
+address = "nas.local"            # how your workstation reaches the NAS over SSH
+admin_user = "admin"             # sudo user created during the OS install
+os = "ubuntu-26.04"              # ubuntu-24.04 | ubuntu-26.04
+timezone = "UTC"
+lan_cidr = "192.168.1.0/24"      # SSH and SMB are only allowed from here
+ssh_password_auth = false        # false requires an SSH key for admin_user first
+
+[storage]
+backend = "zfs"
+pool = "tank"
+layout = "raidz2"                # single | mirror | raidz1 | raidz2 | raidz3
+# Stable names from: ls -l /dev/disk/by-id/
+disks = [
+  "/dev/disk/by-id/ata-EXAMPLE_DISK_1",
+  "/dev/disk/by-id/ata-EXAMPLE_DISK_2",
+  "/dev/disk/by-id/ata-EXAMPLE_DISK_3",
+  "/dev/disk/by-id/ata-EXAMPLE_DISK_4",
+]
+create = false                   # true lets `nasctl create-pool` build it (erases the disks)
+
+# Each dataset is a folder in the pool. One entry controls snapshots, sharing and backup.
+[[datasets]]
+name = "media"
+snapshots = false
+share = { users = ["nasuser"] }
+
+[[datasets]]
+name = "documents"
+share = { users = ["nasuser"] }
+backup = true
+
+[[datasets]]
+name = "photos"
+share = { users = ["nasuser"] }
+backup = true
+
+[[datasets]]
+name = "appdata"                 # persistent data for apps
+backup = true
+
+[[users]]
+name = "nasuser"                 # password set with `nasctl secrets edit`
+
+[apps]
+enabled = ["uptime-kuma", "netdata"]   # folders under compose/
+
+[backup]
+enabled = true
+repository = "s3:https://s3.us-west-004.backblazeb2.com/your-bucket"
+# schedule = "*-*-* 03:30"
+# healthcheck_url = "https://hc-ping.com/your-uuid"
+# retention = { daily = 7, weekly = 4, monthly = 12 }
+
+[alerts]
+enabled = true                   # ntfy topic URL goes in the vault

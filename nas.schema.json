@@ -1,0 +1,427 @@
+{
+  "$defs": {
+    "AlertsConfig": {
+      "additionalProperties": false,
+      "description": "Phone alerts through ntfy for disks, ZFS and failed jobs.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "smart_schedule": {
+          "default": "(S/../.././02|L/../15/./01)",
+          "title": "Smart Schedule",
+          "type": "string"
+        },
+        "smart_temp_change": {
+          "default": 4,
+          "minimum": 0,
+          "title": "Smart Temp Change",
+          "type": "integer"
+        },
+        "smart_temp_info": {
+          "default": 45,
+          "minimum": 0,
+          "title": "Smart Temp Info",
+          "type": "integer"
+        },
+        "smart_temp_critical": {
+          "default": 55,
+          "minimum": 0,
+          "title": "Smart Temp Critical",
+          "type": "integer"
+        },
+        "zed_verbose": {
+          "default": true,
+          "title": "Zed Verbose",
+          "type": "boolean"
+        }
+      },
+      "title": "AlertsConfig",
+      "type": "object"
+    },
+    "AppsConfig": {
+      "additionalProperties": false,
+      "description": "Docker Compose stacks to run.",
+      "properties": {
+        "enabled": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Enabled",
+          "type": "array"
+        },
+        "appdata_dataset": {
+          "default": "appdata",
+          "title": "Appdata Dataset",
+          "type": "string"
+        }
+      },
+      "title": "AppsConfig",
+      "type": "object"
+    },
+    "BackupConfig": {
+      "additionalProperties": false,
+      "description": "Offsite restic backups.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "repository": {
+          "default": "",
+          "title": "Repository",
+          "type": "string"
+        },
+        "schedule": {
+          "default": "*-*-* 03:30",
+          "title": "Schedule",
+          "type": "string"
+        },
+        "check_schedule": {
+          "default": "Sun *-*-* 05:00",
+          "title": "Check Schedule",
+          "type": "string"
+        },
+        "check_subset": {
+          "default": "5%",
+          "pattern": "^\\d{1,3}%$",
+          "title": "Check Subset",
+          "type": "string"
+        },
+        "upload_limit_kib": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Upload Limit Kib",
+          "type": "integer"
+        },
+        "healthcheck_url": {
+          "default": "",
+          "title": "Healthcheck Url",
+          "type": "string"
+        },
+        "retention": {
+          "$ref": "#/$defs/RetentionConfig",
+          "default": {
+            "daily": 7,
+            "weekly": 4,
+            "monthly": 12
+          }
+        }
+      },
+      "title": "BackupConfig",
+      "type": "object"
+    },
+    "DatasetConfig": {
+      "additionalProperties": false,
+      "description": "One dataset: where it lives, whether it is snapshotted, shared and backed up.",
+      "properties": {
+        "name": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,254}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "snapshots": {
+          "default": true,
+          "title": "Snapshots",
+          "type": "boolean"
+        },
+        "backup": {
+          "default": false,
+          "title": "Backup",
+          "type": "boolean"
+        },
+        "share": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShareConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Properties"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "DatasetConfig",
+      "type": "object"
+    },
+    "OperatingSystem": {
+      "description": "Server releases the playbook supports.",
+      "enum": [
+        "ubuntu-24.04",
+        "ubuntu-26.04"
+      ],
+      "title": "OperatingSystem",
+      "type": "string"
+    },
+    "RetentionConfig": {
+      "additionalProperties": false,
+      "description": "How many restic snapshots to keep per period.",
+      "properties": {
+        "daily": {
+          "default": 7,
+          "minimum": 0,
+          "title": "Daily",
+          "type": "integer"
+        },
+        "weekly": {
+          "default": 4,
+          "minimum": 0,
+          "title": "Weekly",
+          "type": "integer"
+        },
+        "monthly": {
+          "default": 12,
+          "minimum": 0,
+          "title": "Monthly",
+          "type": "integer"
+        }
+      },
+      "title": "RetentionConfig",
+      "type": "object"
+    },
+    "ShareConfig": {
+      "additionalProperties": false,
+      "description": "Samba share settings for a dataset.",
+      "properties": {
+        "users": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Users",
+          "type": "array"
+        },
+        "read_only": {
+          "default": false,
+          "title": "Read Only",
+          "type": "boolean"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        }
+      },
+      "required": [
+        "users"
+      ],
+      "title": "ShareConfig",
+      "type": "object"
+    },
+    "StorageConfig": {
+      "additionalProperties": false,
+      "description": "A ZFS pool built from whole disks.",
+      "properties": {
+        "backend": {
+          "const": "zfs",
+          "default": "zfs",
+          "title": "Backend",
+          "type": "string"
+        },
+        "pool": {
+          "default": "tank",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,254}$",
+          "title": "Pool",
+          "type": "string"
+        },
+        "layout": {
+          "$ref": "#/$defs/ZfsLayout"
+        },
+        "disks": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Disks",
+          "type": "array"
+        },
+        "create": {
+          "default": false,
+          "description": "Allow nasctl create-pool to build the pool",
+          "title": "Create",
+          "type": "boolean"
+        },
+        "ashift": {
+          "default": 12,
+          "maximum": 16,
+          "minimum": 9,
+          "title": "Ashift",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "layout",
+        "disks"
+      ],
+      "title": "ZfsStorage",
+      "type": "object"
+    },
+    "SystemConfig": {
+      "additionalProperties": false,
+      "description": "Host identity, access and network.",
+      "properties": {
+        "hostname": {
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Hostname",
+          "type": "string"
+        },
+        "address": {
+          "description": "Name or IP used to reach the NAS over SSH",
+          "minLength": 1,
+          "title": "Address",
+          "type": "string"
+        },
+        "admin_user": {
+          "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+          "title": "Admin User",
+          "type": "string"
+        },
+        "os": {
+          "$ref": "#/$defs/OperatingSystem"
+        },
+        "timezone": {
+          "default": "UTC",
+          "title": "Timezone",
+          "type": "string"
+        },
+        "lan_cidr": {
+          "format": "ipv4network",
+          "title": "Lan Cidr",
+          "type": "string"
+        },
+        "ssh_password_auth": {
+          "default": false,
+          "title": "Ssh Password Auth",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hostname",
+        "address",
+        "admin_user",
+        "os",
+        "lan_cidr"
+      ],
+      "title": "SystemConfig",
+      "type": "object"
+    },
+    "UserConfig": {
+      "additionalProperties": false,
+      "description": "A file-sharing account; its password lives in the vault.",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "UserConfig",
+      "type": "object"
+    },
+    "ZfsLayout": {
+      "description": "How the pool's disks are combined.",
+      "enum": [
+        "single",
+        "mirror",
+        "raidz1",
+        "raidz2",
+        "raidz3"
+      ],
+      "title": "ZfsLayout",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The whole NAS, as written in nas.toml.",
+  "properties": {
+    "system": {
+      "$ref": "#/$defs/SystemConfig"
+    },
+    "storage": {
+      "$ref": "#/$defs/StorageConfig"
+    },
+    "datasets": {
+      "items": {
+        "$ref": "#/$defs/DatasetConfig"
+      },
+      "minItems": 1,
+      "title": "Datasets",
+      "type": "array"
+    },
+    "users": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/UserConfig"
+      },
+      "title": "Users",
+      "type": "array"
+    },
+    "apps": {
+      "$ref": "#/$defs/AppsConfig",
+      "default": {
+        "enabled": [],
+        "appdata_dataset": "appdata"
+      }
+    },
+    "backup": {
+      "$ref": "#/$defs/BackupConfig",
+      "default": {
+        "enabled": false,
+        "repository": "",
+        "schedule": "*-*-* 03:30",
+        "check_schedule": "Sun *-*-* 05:00",
+        "check_subset": "5%",
+        "upload_limit_kib": 0,
+        "healthcheck_url": "",
+        "retention": {
+          "daily": 7,
+          "monthly": 12,
+          "weekly": 4
+        }
+      }
+    },
+    "alerts": {
+      "$ref": "#/$defs/AlertsConfig",
+      "default": {
+        "enabled": false,
+        "smart_schedule": "(S/../.././02|L/../15/./01)",
+        "smart_temp_change": 4,
+        "smart_temp_info": 45,
+        "smart_temp_critical": 55,
+        "zed_verbose": true
+      }
+    }
+  },
+  "required": [
+    "system",
+    "storage",
+    "datasets"
+  ],
+  "title": "NasConfig",
+  "type": "object"
+}

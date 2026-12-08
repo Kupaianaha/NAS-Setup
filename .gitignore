@@ -6,17 +6,26 @@
 .vault_pass.txt
 *.vault_pass
 
+# --- Your NAS description (may hold disk serials); remove to commit it ---
+nas.toml
+
 # --- Ansible ---
+ansible/generated/
 *.retry
 ansible/collections/
 ansible/.ansible/
 .ansible/
 
-# --- Python tooling (venv for ansible, linters, mkdocs) ---
+# --- Python ---
 .venv/
 venv/
 __pycache__/
 *.py[cod]
+*.egg-info/
+build/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
 
 # --- Docs ---
 site/

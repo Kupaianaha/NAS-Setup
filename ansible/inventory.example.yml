@@ -1,0 +1,49 @@
+---
+# Describe the Ubuntu NAS. `make setup` copies this to inventory.yml (gitignored); edit that copy.
+# Secrets never go here: run `make vault`. Any variable in roles/*/defaults/main.yml can be set under vars.
+nas:
+  hosts:
+    nas:                               # also the hostname: the LAN finds it as nas.local
+      ansible_host: 192.168.1.50       # reserve this IP in your router
+      ansible_user: admin              # sudo user created during the OS install
+  vars:
+    nas_lan_cidr: 192.168.1.0/24       # SSH, SMB and mDNS are only allowed from here
+
+    nas_pool: tank
+    nas_pool_layout: raidz2            # single | mirror | raidz1 | raidz2 | raidz3
+    nas_pool_disks:                    # stable names from: ls -l /dev/disk/by-id/
+      - /dev/disk/by-id/ata-EXAMPLE_DISK_1
+      - /dev/disk/by-id/ata-EXAMPLE_DISK_2
+      - /dev/disk/by-id/ata-EXAMPLE_DISK_3
+      - /dev/disk/by-id/ata-EXAMPLE_DISK_4
+
+    # Each dataset is a folder in the pool. Defaults: snapshots true, backup false, not shared
+    nas_datasets:
+      - name: media
+        snapshots: false
+        share: {users: [nasuser]}
+        # properties: {recordsize: 1M}   # any ZFS property; large records suit big files
+      - name: documents
+        share: {users: [nasuser]}      # also: read_only: true, comment: Scanned paperwork
+        backup: true
+      - name: photos
+        share: {users: [nasuser]}
+        backup: true
+      - name: appdata                  # app data; required when nas_apps is not empty
+        backup: true
+
+    nas_users: [nasuser]               # Samba accounts; passwords live in the vault
+    nas_apps: [uptime-kuma, netdata]   # folders under compose/
+
+    nas_backup_enabled: true
+    nas_backup_repository: s3:https://s3.us-west-004.backblazeb2.com/your-bucket
+    nas_alerts_enabled: true           # the ntfy topic URL goes in the vault
+
+    # Optional settings at their defaults
+    # base_timezone: UTC                       # e.g. America/Los_Angeles
+    # base_ssh_disable_password_auth: true     # needs an SSH key for ansible_user first
+    # storage_ashift: 12                       # 12 suits 4K-sector disks; fixed at creation
+    # backup_schedule: "*-*-* 03:30"           # systemd OnCalendar format
+    # backup_healthcheck_url: https://hc-ping.com/your-uuid
+    # backup_retention: {daily: 7, weekly: 4, monthly: 12}
+    # monitoring_smart_temp_critical: 55       # degrees C that sends an alert

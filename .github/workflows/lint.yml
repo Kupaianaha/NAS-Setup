@@ -10,21 +10,6 @@ permissions:
   contents: read
 
 jobs:
-  python:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - run: pip install -e '.[dev]'
-      - run: ruff check src tests
-      - run: ruff format --check src tests
-      - run: mypy src tests
-      - run: pylint src
-      - run: pylint tests --disable=missing-function-docstring,redefined-outer-name
-      - run: pytest
-
   ansible:
     runs-on: ubuntu-latest
     steps:
@@ -32,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install -e '.[dev]'
+      - run: pip install -r requirements.txt
       - name: Reject an unencrypted vault
         run: |
           vault=ansible/group_vars/nas/vault.yml
@@ -41,18 +26,19 @@ jobs:
             exit 1
           fi
       - run: yamllint --strict .
-      - name: Render inventory from the example config
-        run: nasctl --config nas.example.toml render
+      - name: Use the example inventory
+        run: cp ansible/inventory.example.yml ansible/inventory.yml
       - name: Install collections
         working-directory: ansible
         run: ansible-galaxy collection install -r requirements.yml -p collections
       - name: Syntax check
         working-directory: ansible
-        run: ansible-playbook site.yml --syntax-check
+        run: |
+          ansible-playbook site.yml --syntax-check
+          ansible-playbook create-pool.yml --syntax-check
       - run: ansible-lint
       - name: Validate compose files
         run: |
           for file in compose/*/compose.yml; do
             APPDATA=/tmp TZ=UTC docker compose -f "$file" config --quiet
           done
-      - run: shellcheck bootstrap.sh

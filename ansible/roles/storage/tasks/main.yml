@@ -6,6 +6,8 @@
       - zfs-zed
       - sanoid
     state: present
+    update_cache: true
+    cache_valid_time: 3600
 
 - name: Check that the pool exists
   ansible.builtin.command: zpool list -H -o name {{ storage_pool }}
@@ -14,17 +16,17 @@
   failed_when: false
   check_mode: false
 
-- name: Create the pool when nas.toml allows it
-  ansible.builtin.import_tasks: create_pool.yml
-  when: storage_pool_check.rc != 0 and storage_create
-
 - name: Require an existing pool
   ansible.builtin.assert:
     that: storage_pool_check.rc == 0
     fail_msg: >-
-      ZFS pool '{{ storage_pool }}' not found. Set create = true under [storage] in
-      nas.toml and run `nasctl create-pool`, or create it by hand.
-  when: not storage_create
+      ZFS pool '{{ storage_pool }}' not found. Create it with `make create-pool`,
+      or import an existing one with `sudo zpool import {{ storage_pool }}`.
+  when: storage_create_confirm | length == 0
+
+- name: Create the pool after typed confirmation
+  ansible.builtin.import_tasks: create_pool.yml
+  when: storage_pool_check.rc != 0 and storage_create_confirm | length > 0
 
 - name: Create datasets
   community.general.zfs:

@@ -15,7 +15,7 @@
     that: base_authorized_keys.stat.exists and base_authorized_keys.stat.size > 0
     fail_msg: >-
       No authorized_keys for {{ ansible_user }}. Run ssh-copy-id first, or set
-      ssh_password_auth = true under [system] in nas.toml.
+      base_ssh_disable_password_auth: false in inventory.yml.
   when: base_ssh_disable_password_auth
 
 - name: Install SSH hardening drop-in

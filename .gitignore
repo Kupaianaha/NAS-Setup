@@ -7,10 +7,9 @@
 *.vault_pass
 
 # --- Your NAS description (may hold disk serials); remove to commit it ---
-nas.toml
+ansible/inventory.yml
 
 # --- Ansible ---
-ansible/generated/
 *.retry
 ansible/collections/
 ansible/.ansible/
@@ -21,14 +20,7 @@ ansible/.ansible/
 venv/
 __pycache__/
 *.py[cod]
-*.egg-info/
-build/
-.mypy_cache/
-.ruff_cache/
-.pytest_cache/
 
-# --- Docs ---
-site/
 
 # --- Local working notes ---
 plans/

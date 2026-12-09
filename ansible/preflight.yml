@@ -1,0 +1,70 @@
+---
+# Catch mistakes in inventory.yml and the vault before anything on the server changes
+- name: Check inventory.yml and the vault
+  ansible.builtin.assert:
+    that: item.ok | bool
+    fail_msg: "{{ item.problem }}"
+    quiet: true
+  loop_control:
+    label: "{{ item.check }}"
+  vars:
+    preflight_min_disks: {single: 1, mirror: 2, raidz1: 3, raidz2: 4, raidz3: 5}
+    preflight_dataset_names: "{{ nas_datasets | map(attribute='name') | list }}"
+    preflight_shared: "{{ nas_datasets | selectattr('share', 'defined') | list }}"
+    preflight_backed_up: "{{ nas_datasets | selectattr('backup', 'defined') | selectattr('backup') | list }}"
+    preflight_apps_missing: >-
+      {{ nas_apps | default([]) | map('regex_replace', '^', playbook_dir ~ '/../compose/')
+         | map('regex_replace', '$', '/compose.yml') | reject('file') | map('dirname') | map('basename') | list }}
+    preflight_secrets: >-
+      {{ (vault_samba_passwords | default({})).values() | list
+         + (vault_restic_env | default({})).values() | list
+         + [vault_restic_password | default(''), vault_ntfy_url | default('')] }}
+  loop:
+    - check: layout
+      ok: "{{ nas_pool_layout in preflight_min_disks }}"
+      problem: nas_pool_layout must be one of {{ preflight_min_disks.keys() | join(', ') }}
+    - check: disk count
+      ok: "{{ nas_pool_disks | length >= preflight_min_disks.get(nas_pool_layout, 1) }}"
+      problem: >-
+        {{ nas_pool_layout }} needs at least {{ preflight_min_disks.get(nas_pool_layout, 1) }} disks,
+        nas_pool_disks has {{ nas_pool_disks | length }}
+    - check: stable disk names
+      ok: "{{ nas_pool_disks | reject('match', '/dev/disk/by-id/') | list | length == 0 }}"
+      problem: nas_pool_disks must use /dev/disk/by-id/ paths, which survive reboots
+    - check: unique disks
+      ok: "{{ nas_pool_disks | unique | length == nas_pool_disks | length }}"
+      problem: a disk is listed more than once in nas_pool_disks
+    - check: unique datasets
+      ok: "{{ preflight_dataset_names | unique | length == preflight_dataset_names | length }}"
+      problem: a dataset name is listed more than once in nas_datasets
+    - check: share users
+      ok: >-
+        {{ preflight_shared | map(attribute='share.users') | flatten
+           | difference(nas_users | default([])) | length == 0 }}
+      problem: every user in a dataset's share must also be in nas_users
+    - check: samba passwords
+      ok: >-
+        {{ preflight_shared | length == 0
+           or nas_users | default([]) | difference(vault_samba_passwords | default({}) | list) | length == 0 }}
+      problem: every user in nas_users needs a password in vault_samba_passwords
+    - check: backup datasets
+      ok: "{{ (nas_backup_enabled | default(false) | bool) == (preflight_backed_up | length > 0) }}"
+      problem: set nas_backup_enabled together with backup true on at least one dataset
+    - check: backup settings
+      ok: >-
+        {{ not nas_backup_enabled | default(false) | bool
+           or (nas_backup_repository | default('', true) | length > 0
+               and vault_restic_password | default('', true) | length > 0) }}
+      problem: backups need nas_backup_repository, and vault_restic_password in the vault
+    - check: alert settings
+      ok: "{{ not nas_alerts_enabled | default(false) | bool or vault_ntfy_url | default('', true) | length > 0 }}"
+      problem: alerts need vault_ntfy_url in the vault
+    - check: apps exist
+      ok: "{{ preflight_apps_missing | length == 0 }}"
+      problem: "no compose/<app>/compose.yml for: {{ preflight_apps_missing | join(', ') }}"
+    - check: appdata dataset
+      ok: "{{ nas_apps | default([]) | length == 0 or 'appdata' in preflight_dataset_names }}"
+      problem: apps need a dataset named appdata in nas_datasets
+    - check: placeholders replaced
+      ok: "{{ 'change-me' not in preflight_secrets }}"
+      problem: replace every change-me in the vault (make vault)

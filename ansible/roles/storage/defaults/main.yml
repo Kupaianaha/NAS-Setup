@@ -1,14 +1,12 @@
 ---
-storage_pool: tank
-# Pool creation, used only when the pool is missing and storage_create is true
-storage_create: false
-storage_layout: mirror
-storage_disks: []
+storage_pool: "{{ nas_pool }}"
+storage_layout: "{{ nas_pool_layout }}"
+storage_disks: "{{ nas_pool_disks }}"
 storage_ashift: 12
-# Must equal storage_pool; nasctl create-pool sets it after typed confirmation
+# Must equal storage_pool before a missing pool is created; create-pool.yml prompts for it
 storage_create_confirm: ""
-# Each entry: name, snapshots (bool), optional properties (dict of ZFS properties)
-storage_datasets: []
+# Each entry: name, optional snapshots (default true) and properties (dict of ZFS properties)
+storage_datasets: "{{ nas_datasets }}"
 storage_default_properties:
   compression: lz4
   atime: "off"

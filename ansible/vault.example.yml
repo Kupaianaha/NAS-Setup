@@ -1,0 +1,12 @@
+---
+# Template for the encrypted vault: `make vault` copies it to group_vars/nas/vault.yml,
+# encrypts it and opens it in your editor. Replace every change-me.
+vault_samba_passwords:                 # one entry per user in nas_users
+  nasuser: change-me
+# Keep a copy outside the NAS too: backups cannot be restored without it
+vault_restic_password: change-me
+vault_restic_env:                      # Backblaze B2: key ID and application key
+  AWS_ACCESS_KEY_ID: change-me
+  AWS_SECRET_ACCESS_KEY: change-me
+vault_ntfy_url: https://ntfy.sh/replace-with-a-long-random-topic
+# vault_ntfy_token: tk_example         # only for self-hosted or reserved topics

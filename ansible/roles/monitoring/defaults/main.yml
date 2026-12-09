@@ -1,8 +1,8 @@
 ---
 # ntfy topic URL, e.g. https://ntfy.sh/<long-random-topic>; anyone who knows it can read alerts
-monitoring_ntfy_url: ""
+monitoring_ntfy_url: "{{ vault_ntfy_url }}"
 # Access token for a self-hosted or reserved ntfy topic; leave empty for public topics
-monitoring_ntfy_token: ""
+monitoring_ntfy_token: "{{ vault_ntfy_token | default('') }}"
 
 # smartd -s syntax (T/MM/DD/d/HH): short test daily at 02:00, long test on the 15th at 01:00
 monitoring_smart_schedule: (S/../.././02|L/../15/./01)

@@ -1,9 +1,6 @@
 ---
 base_hostname: "{{ inventory_hostname }}"
 base_supported_versions: ["24.04", "26.04"]
-# Expected OS from nas.toml; empty skips the match check
-base_os_distribution: Ubuntu
-base_os_version: ""
 base_timezone: UTC
 base_packages:
   # Advertises <hostname>.local and the SMB shares on the LAN

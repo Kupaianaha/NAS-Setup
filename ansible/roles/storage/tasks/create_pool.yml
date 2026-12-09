@@ -49,9 +49,9 @@
   ansible.builtin.assert:
     that: storage_create_confirm == storage_pool
     fail_msg: >-
-      Pool '{{ storage_pool }}' does not exist and creating it erases the disks.
-      Run `nasctl create-pool` to confirm.
-  # A dry run skips zpool create anyway, so `nasctl plan` can still preview everything else
+      You typed '{{ storage_create_confirm }}', not the pool name '{{ storage_pool }}'.
+      Nothing was changed.
+  # A dry run skips zpool create anyway, so `make plan` can still preview everything else
   when: not ansible_check_mode
 
 - name: Create pool

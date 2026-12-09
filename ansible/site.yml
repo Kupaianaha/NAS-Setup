@@ -1,8 +1,12 @@
 ---
-# Variables come from generated/inventory.yml, written by nasctl from nas.toml
+# Configure the NAS from inventory.yml. Never creates the pool: see create-pool.yml
 - name: Configure NAS
   hosts: nas
   become: true
+  pre_tasks:
+    - name: Check the configuration
+      ansible.builtin.import_tasks: preflight.yml
+      tags: [always]
   roles:
     - role: base
       tags: [base]
@@ -13,10 +17,10 @@
       when: nas_alerts_enabled | default(false)
     - role: samba
       tags: [samba]
-      when: nas_samba_enabled | default(false)
+      when: nas_datasets | selectattr('share', 'defined') | list | length > 0
     - role: docker
       tags: [docker]
-      when: nas_docker_enabled | default(false)
+      when: nas_apps | default([]) | length > 0
     - role: backup
       tags: [backup]
       when: nas_backup_enabled | default(false)

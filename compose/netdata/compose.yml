@@ -1,5 +1,5 @@
 ---
-# Read by nasctl: host-network apps list the ports UFW must open to the LAN
+# Read by the docker role: host-network apps list the ports UFW must open to the LAN
 x-nas:
   firewall_ports: [19999]
 

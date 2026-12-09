@@ -1,0 +1,24 @@
+---
+# Create the ZFS pool on blank disks. Kept apart from site.yml so a normal run can never erase a disk
+- name: Show the pool to create
+  hosts: nas
+  gather_facts: false
+  tasks:
+    - name: Check the configuration
+      ansible.builtin.import_tasks: preflight.yml
+
+    - name: List the disks that will be erased
+      ansible.builtin.debug:
+        msg: >-
+          Pool {{ nas_pool }} ({{ nas_pool_layout }}) will ERASE: {{ nas_pool_disks | join(', ') }}.
+          The server also refuses disks that have partitions or filesystem signatures.
+
+- name: Create ZFS pool
+  hosts: nas
+  become: true
+  vars_prompt:
+    - name: storage_create_confirm
+      prompt: Type the pool name to erase those disks and create it
+      private: false
+  roles:
+    - role: storage

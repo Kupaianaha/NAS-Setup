@@ -26,14 +26,23 @@
     append: true
   loop: "{{ docker_users }}"
 
-- name: Allow host-network stack ports from the LAN
+# Host-network apps list the ports UFW must open in an x-nas block, which Compose ignores
+- name: Read the ports each app needs
+  ansible.builtin.set_fact:
+    docker_firewall_ports: >-
+      {{ docker_firewall_ports | default([])
+         + (lookup('ansible.builtin.file', docker_compose_source ~ '/' ~ item ~ '/compose.yml')
+            | from_yaml).get('x-nas', {}).get('firewall_ports', []) }}
+  loop: "{{ docker_stacks }}"
+
+- name: Allow host-network app ports from the LAN
   community.general.ufw:
     rule: allow
-    port: "{{ item }}"
+    port: "{{ item | string }}"
     proto: tcp
     from_ip: "{{ docker_lan_cidr }}"
-    comment: docker stack
-  loop: "{{ docker_firewall_ports | map('string') }}"
+    comment: docker app
+  loop: "{{ docker_firewall_ports | default([]) | unique }}"
 
 - name: Deploy compose stacks
   ansible.builtin.include_tasks: stack.yml

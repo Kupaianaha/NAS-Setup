@@ -18,12 +18,12 @@
 
 {% for share in samba_shares %}
 [{{ share.name }}]
-  path = {{ share.path }}
-{% if share.comment is defined %}
-  comment = {{ share.comment }}
+  path = {{ samba_share_root }}/{{ share.name }}
+{% if share.share.comment is defined %}
+  comment = {{ share.share.comment }}
 {% endif %}
-  valid users = {{ share.valid_users | join(' ') }}
-  read only = {{ 'yes' if share.read_only | default(false) else 'no' }}
+  valid users = {{ share.share.users | join(' ') }}
+  read only = {{ 'yes' if share.share.read_only | default(false) else 'no' }}
   force group = {{ samba_group }}
   create mask = 0664
   directory mask = 2775

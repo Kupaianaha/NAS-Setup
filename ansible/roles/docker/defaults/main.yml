@@ -1,10 +1,8 @@
 ---
-docker_users: []
+docker_users: "{{ [ansible_user] if ansible_user is defined else [] }}"
 docker_stacks_dir: /opt/stacks
-docker_appdata_root: /srv/appdata
+docker_appdata_root: /{{ nas_pool }}/appdata
 # Names of directories under compose/ to deploy
-docker_stacks: []
+docker_stacks: "{{ nas_apps }}"
 docker_compose_source: "{{ playbook_dir }}/../compose"
-# Ports for host-network stacks, opened to the LAN only (bridged ports bypass UFW anyway)
-docker_firewall_ports: []
 docker_lan_cidr: "{{ nas_lan_cidr }}"

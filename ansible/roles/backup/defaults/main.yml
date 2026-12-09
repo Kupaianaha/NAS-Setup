@@ -1,13 +1,11 @@
 ---
-backup_pool: tank
-# Dataset names under backup_pool to send offsite
-backup_datasets: []
-
-# restic repository URL, e.g. s3:https://s3.us-west-004.backblazeb2.com/my-bucket
-backup_repository: ""
-backup_password: ""
+backup_pool: "{{ nas_pool }}"
+backup_datasets: >-
+  {{ nas_datasets | selectattr('backup', 'defined') | selectattr('backup') | map(attribute='name') | list }}
+backup_repository: "{{ nas_backup_repository }}"
+backup_password: "{{ vault_restic_password }}"
 # Backend credentials passed to restic as environment variables
-backup_env: {}
+backup_env: "{{ vault_restic_env | default({}) }}"
 
 backup_schedule: "*-*-* 03:30"
 backup_check_schedule: "Sun *-*-* 05:00"

@@ -1,5 +1,5 @@
 # {{ ansible_managed }}
-{% for dataset in storage_datasets if dataset.snapshots | default(false) %}
+{% for dataset in storage_datasets if dataset.snapshots | default(true) %}
 [{{ storage_pool }}/{{ dataset.name }}]
   use_template = default
 

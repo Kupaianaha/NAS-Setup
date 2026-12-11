@@ -7,6 +7,33 @@
     - name: Check the configuration
       ansible.builtin.import_tasks: preflight.yml
 
+    - name: Check the pool layout and disks
+      ansible.builtin.assert:
+        that: item.ok | bool
+        fail_msg: "{{ item.problem }}"
+        quiet: true
+      loop_control:
+        label: "{{ item.check }}"
+      vars:
+        pool_min_disks: {single: 1, mirror: 2, raidz1: 3, raidz2: 4, raidz3: 5}
+        pool_disks: "{{ nas_pool_disks | default([]) }}"
+        pool_layout: "{{ nas_pool_layout | default('') }}"
+      loop:
+        - check: layout
+          ok: "{{ pool_layout in pool_min_disks }}"
+          problem: nas_pool_layout must be one of {{ pool_min_disks.keys() | join(', ') }}
+        - check: disk count
+          ok: "{{ pool_disks | length >= pool_min_disks.get(pool_layout, 1) }}"
+          problem: >-
+            {{ pool_layout }} needs at least {{ pool_min_disks.get(pool_layout, 1) }} disks,
+            nas_pool_disks has {{ pool_disks | length }}
+        - check: stable disk names
+          ok: "{{ pool_disks | reject('match', '/dev/disk/by-id/') | list | length == 0 }}"
+          problem: nas_pool_disks must use /dev/disk/by-id/ paths, which survive reboots
+        - check: unique disks
+          ok: "{{ pool_disks | unique | length == pool_disks | length }}"
+          problem: a disk is listed more than once in nas_pool_disks
+
     - name: List the disks that will be erased
       ansible.builtin.debug:
         msg: >-

@@ -2,8 +2,9 @@
 
 The Ansible playbook in `ansible/` builds the same NAS as the [TrueNAS setup](truenas.md) on plain
 Ubuntu Server: ZFS with snapshots, Samba shares, Docker apps, restic offsite backups and phone
-alerts. Use it to switch away from TrueNAS (see [Switching to Ubuntu](truenas.md#switching-to-ubuntu))
-or to build a new NAS from scratch.
+alerts. Use it to switch away from TrueNAS (see [Switching](switching.md)) or to build a new NAS
+from scratch. Both setups follow the same [shared rules](switching.md#what-both-setups-share), so
+the pool can move back to TrueNAS just as easily.
 
 ## 1. Install the server
 
@@ -69,8 +70,9 @@ is ever committed unencrypted.
 
 ### Offsite backups
 
-1. Create a private Backblaze B2 bucket and an application key limited to that bucket (any restic
-   backend works; set `nas_backup_repository` to match).
+1. Create a private Backblaze B2 bucket and an application key limited to that bucket, or reuse
+   the TrueNAS one. restic writes to the bucket's `restic/` folder, so it never touches TrueNAS's
+   `truenas/` folder (any restic backend works; set `nas_backup_repository` to match).
 2. In the vault, put the key ID in `vault_restic_env.AWS_ACCESS_KEY_ID`, the application key in
    `AWS_SECRET_ACCESS_KEY`, and a strong `vault_restic_password`.
 3. Save the restic password in a password manager as well. If the NAS dies, the backups cannot be
@@ -92,11 +94,13 @@ is ever committed unencrypted.
 the server checks that every disk is present and blank. A disk with partitions or any filesystem,
 RAID or ZFS signature stops the run before anything is written.
 
-**Existing pool** (for example from TrueNAS): run `sudo apt install zfsutils-linux` and
-`sudo zpool import tank` on the NAS instead, then follow the steps in
-[Switching to Ubuntu](truenas.md#switching-to-ubuntu).
+**Existing pool** (for example from TrueNAS): follow [TrueNAS to Ubuntu](switching.md#truenas-to-ubuntu)
+instead. `nas_pool_layout` and `nas_pool_disks` are only used to create a pool, so they can stay
+as they are.
 
-`make apply` never creates a pool; it stops if the pool is missing.
+Pools are created with `compatibility=openzfs-2.2`, and `make apply` sets it on an imported pool,
+so neither Ubuntu nor TrueNAS can enable ZFS features the other cannot read. `make apply` never
+creates a pool; it stops if the pool is missing.
 
 ## 6. Run
 
@@ -186,8 +190,9 @@ ansible/
   Ubuntu's `zfsutils-linux` already schedules a monthly scrub.
 - **Pool creation is guarded:** only `create-pool.yml` can create one, after you type the pool name,
   and every disk must be blank (no partitions, no filesystem, RAID or ZFS signatures).
-- **Samba** is SMB3 only, LAN only, with no guest access. Shares use a shared `nasusers` group with
-  setgid directories.
+- **Samba** is SMB3 only, LAN only, with no guest access. Shares use a shared `nasusers` group
+  (GID 3000) with setgid directories, and users have fixed UIDs from 3000, matching TrueNAS so file
+  ownership survives a switch.
 - **Backups** follow 3-2-1: live data, local ZFS snapshots, and an encrypted restic copy offsite.
   Each run snapshots the selected datasets under a fixed name and backs up from the snapshot, so
   files are captured at one point in time (safe for app databases) and restic sees stable paths

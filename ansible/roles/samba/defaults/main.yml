@@ -1,9 +1,12 @@
 ---
 samba_workgroup: WORKGROUP
 samba_group: nasusers
+# Same GID as the nasusers group on TrueNAS, so files keep their group after a switch
+samba_group_gid: 3000
 samba_lan_cidr: "{{ nas_lan_cidr }}"
 samba_share_root: /{{ nas_pool }}
 # Datasets with a share entry: users, optional read_only and comment
 samba_shares: "{{ nas_datasets | selectattr('share', 'defined') | list }}"
+# Each entry: name and uid (the same uid as on TrueNAS)
 samba_users: "{{ nas_users }}"
 samba_passwords: "{{ vault_samba_passwords }}"

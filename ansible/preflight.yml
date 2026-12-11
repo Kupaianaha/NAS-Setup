@@ -8,7 +8,8 @@
   loop_control:
     label: "{{ item.check }}"
   vars:
-    preflight_min_disks: {single: 1, mirror: 2, raidz1: 3, raidz2: 4, raidz3: 5}
+    preflight_user_names: "{{ nas_users | default([]) | map(attribute='name') | list }}"
+    preflight_user_ids: "{{ nas_users | default([]) | map(attribute='uid', default=0) | list }}"
     preflight_dataset_names: "{{ nas_datasets | map(attribute='name') | list }}"
     preflight_shared: "{{ nas_datasets | selectattr('share', 'defined') | list }}"
     preflight_backed_up: "{{ nas_datasets | selectattr('backup', 'defined') | selectattr('backup') | list }}"
@@ -20,32 +21,23 @@
          + (vault_restic_env | default({})).values() | list
          + [vault_restic_password | default(''), vault_ntfy_url | default('')] }}
   loop:
-    - check: layout
-      ok: "{{ nas_pool_layout in preflight_min_disks }}"
-      problem: nas_pool_layout must be one of {{ preflight_min_disks.keys() | join(', ') }}
-    - check: disk count
-      ok: "{{ nas_pool_disks | length >= preflight_min_disks.get(nas_pool_layout, 1) }}"
-      problem: >-
-        {{ nas_pool_layout }} needs at least {{ preflight_min_disks.get(nas_pool_layout, 1) }} disks,
-        nas_pool_disks has {{ nas_pool_disks | length }}
-    - check: stable disk names
-      ok: "{{ nas_pool_disks | reject('match', '/dev/disk/by-id/') | list | length == 0 }}"
-      problem: nas_pool_disks must use /dev/disk/by-id/ paths, which survive reboots
-    - check: unique disks
-      ok: "{{ nas_pool_disks | unique | length == nas_pool_disks | length }}"
-      problem: a disk is listed more than once in nas_pool_disks
     - check: unique datasets
       ok: "{{ preflight_dataset_names | unique | length == preflight_dataset_names | length }}"
       problem: a dataset name is listed more than once in nas_datasets
     - check: share users
       ok: >-
         {{ preflight_shared | map(attribute='share.users') | flatten
-           | difference(nas_users | default([])) | length == 0 }}
+           | difference(preflight_user_names) | length == 0 }}
       problem: every user in a dataset's share must also be in nas_users
+    - check: user IDs
+      ok: >-
+        {{ preflight_user_ids | select('ge', 1000) | list | length == preflight_user_ids | length
+           and preflight_user_ids | unique | length == preflight_user_ids | length }}
+      problem: every user in nas_users needs its own uid (3000 and up, matching TrueNAS)
     - check: samba passwords
       ok: >-
         {{ preflight_shared | length == 0
-           or nas_users | default([]) | difference(vault_samba_passwords | default({}) | list) | length == 0 }}
+           or preflight_user_names | difference(vault_samba_passwords | default({}) | list) | length == 0 }}
       problem: every user in nas_users needs a password in vault_samba_passwords
     - check: backup datasets
       ok: "{{ (nas_backup_enabled | default(false) | bool) == (preflight_backed_up | length > 0) }}"

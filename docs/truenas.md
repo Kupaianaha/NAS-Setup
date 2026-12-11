@@ -1,9 +1,9 @@
 # TrueNAS SCALE (primary)
 
-A checklist for setting up TrueNAS SCALE with the same layout as the [Ubuntu playbook](ubuntu.md):
-one ZFS pool, the same datasets and share user, the same apps, offsite backups and phone alerts.
-Keeping the two in step means you can [switch to Ubuntu](#switching-to-ubuntu) later by importing
-the pool, without copying any data.
+A checklist for setting up TrueNAS SCALE so it matches the [Ubuntu playbook](ubuntu.md) exactly:
+the same pool, datasets, user and group IDs, shares and app folders. Because the two match,
+[switching](switching.md) in either direction is an export and an import, with nothing to copy
+or fix.
 
 > **Note:** recent releases are named TrueNAS Community Edition. Menu locations below match recent
 > versions but move between releases; if one is not where this says, search the TrueNAS
@@ -11,45 +11,76 @@ the pool, without copying any data.
 
 ## 1. Install
 
-- TrueNAS takes a whole boot drive: use a small SSD, separate from the data disks.
+- TrueNAS takes a whole boot drive: use a small SSD, separate from the data disks. When the
+  installer asks where to install, select only that SSD.
 - Plan on at least 8 GB of RAM.
 - Install from the ISO, set the admin password, then open the web UI at the address the console
-  shows. Reserve that IP in your router.
+  shows. Reserve that IP in your router (a DHCP reservation, not a static IP set on the NAS), so
+  Ubuntu gets the same address on the same hardware.
 - Set the hostname to `nas` (Network, Global Configuration) and your timezone (System, General
   Settings).
 
 ## 2. Create the pool
 
-Storage, Create Pool:
+Create the pool from the shell rather than the Storage page. This is the only way to limit it to
+ZFS features that Ubuntu can also read; a pool created in the UI may not import on Ubuntu.
 
-- Name: `tank`
-- Layout: RAIDZ2 for 4+ disks, or Mirror for 2 (see the
-  [layout table](ubuntu.md#3-describe-the-nas))
-- Data disks: all of them
+1. Open System, Shell and find the data disks' stable names with `ls -l /dev/disk/by-id/` (use
+   the whole-disk entries, not `-part1`).
+2. Create the pool with the same settings the Ubuntu playbook uses (RAIDZ2 here; use `mirror` for
+   two disks, see the [layout table](ubuntu.md#3-describe-the-nas)). **This erases the disks.**
 
-> **Warning:** when TrueNAS offers to **upgrade the pool** after an update, check first that the
-> Ubuntu release you would fall back to supports the new ZFS features. An upgraded pool cannot be
-> imported by an older ZFS, which would block a switch.
+   ```bash
+   sudo zpool create -R /mnt -o ashift=12 -o compatibility=openzfs-2.2 \
+     -O compression=lz4 -O atime=off -O xattr=sa -O acltype=posixacl \
+     tank raidz2 \
+     /dev/disk/by-id/ata-DISK_1 /dev/disk/by-id/ata-DISK_2 \
+     /dev/disk/by-id/ata-DISK_3 /dev/disk/by-id/ata-DISK_4
+   sudo zpool export tank
+   ```
+
+3. Storage, Import Pool, select `tank`.
+
+`compatibility=openzfs-2.2` stops TrueNAS from ever enabling ZFS features that Ubuntu 24.04 or
+26.04 cannot read, including through the **Upgrade** button TrueNAS shows after updates. Leave
+encryption off: an encrypted pool cannot be opened on Ubuntu without its key.
 
 ## 3. Create the datasets
 
-Add four datasets under `tank`: `media`, `documents`, `photos` and `appdata`.
+Datasets, Add Dataset under `tank`: `media`, `documents`, `photos` and `appdata`.
 
-- Set the ACL type to **POSIX** (the Generic preset) instead of NFSv4 (the SMB preset). Ubuntu
-  only understands POSIX ACLs, so this keeps permissions readable after a switch. SMB shares work
-  on POSIX datasets.
+- Dataset preset: **Generic**, which keeps POSIX ACLs. Do not pick the SMB preset: it switches to
+  NFSv4 ACLs, which Ubuntu cannot read.
+- Leave encryption off.
 - Optional: set the record size of `media` to 1M; large records suit big files.
 
-## 4. Add the user and shares
+## 4. Add the group and user
 
-1. Credentials, Users, Add: create `nasuser` with SMB access enabled.
-2. Give `nasuser` write access to `media`, `documents` and `photos` (each dataset's permissions).
-3. Shares, Windows (SMB) Shares, Add: one share per dataset, named after it.
+Use the same IDs as the Ubuntu setup, so every file keeps its owner after a switch.
 
-Connect with `smb://nas.local/media` (macOS) or `\\nas.local\media` (Windows). TrueNAS advertises
-`nas.local` over mDNS.
+1. Credentials, Groups, Add: name `nasusers`, GID `3000`.
+2. Credentials, Users, Add: name `nasuser`, UID `3000`, untick **Create New Primary Group**, pick
+   `nasusers` as the primary group, and tick **SMB User**. Store the password in your password
+   manager; the Ubuntu vault uses the same one, so devices stay signed in after a switch.
+3. Further users count up from UID 3001, and go in `nas_users` in the Ubuntu inventory with the
+   same numbers.
+4. Give the share group the share folders, exactly as the Ubuntu playbook does (System, Shell):
 
-## 5. Schedule snapshots
+   ```bash
+   sudo chown root:nasusers /mnt/tank/media /mnt/tank/documents /mnt/tank/photos
+   sudo chmod 2775 /mnt/tank/media /mnt/tank/documents /mnt/tank/photos
+   ```
+
+## 5. Add the shares
+
+- Shares, Windows (SMB) Shares, Add: one share per dataset, named after it (`media`, `documents`,
+  `photos`). The names must match the Ubuntu setup so devices keep working after a switch.
+- System, Services, SMB: turn on **Apple SMB2/3 Protocol Extensions**, matching the Ubuntu Samba
+  settings for Macs.
+
+Connect with `smb://nas.local/media` (macOS) or `\\nas.local\media` (Windows).
+
+## 6. Schedule snapshots
 
 Data Protection, Periodic Snapshot Tasks. Match the Ubuntu setup's retention for `documents`,
 `photos` and `appdata` (skip `media`):
@@ -62,11 +93,15 @@ Data Protection, Periodic Snapshot Tasks. Match the Ubuntu setup's retention for
 
 TrueNAS schedules pool scrubs on its own (Data Protection, Scrub Tasks).
 
-## 6. Back up offsite
+## 7. Back up offsite
+
+Use one private Backblaze B2 bucket for both setups: TrueNAS writes to its `truenas/` folder and
+Ubuntu's restic to `restic/`, so a switch never overwrites the other's backups.
 
 Data Protection, Cloud Sync Tasks, Add one task per dataset (`documents`, `photos`, `appdata`):
 
-- Credential: Backblaze B2, with an application key limited to one private bucket
+- Credential: Backblaze B2, with an application key limited to that bucket
+- Folder: `truenas/<dataset>`
 - Direction: Push; Transfer mode: Copy (never deletes files in the bucket)
 - Take a snapshot before each run, so files are captured at one point in time
 - Remote encryption: on. Save the encryption password in a password manager; the backup cannot be
@@ -77,7 +112,7 @@ Cloud Sync copies files rather than keeping restic-style snapshots. B2 keeps old
 overwritten files by default; add a lifecycle rule on the bucket (for example, delete old versions
 after 90 days) to cap the cost. Test a restore every few months.
 
-## 7. Set up alerts
+## 8. Set up alerts
 
 TrueNAS already raises alerts for failing disks, degraded pools, scrub errors and failed tasks.
 Send them to your phone with System, Alert Settings, Add an alert service:
@@ -90,52 +125,23 @@ Send them to your phone with System, Alert Settings, Add an alert service:
 Disk SMART tests: depending on the release, TrueNAS runs them automatically or under Data
 Protection, S.M.A.R.T. Tests. Schedule a short test daily and a long test monthly if it does not.
 
-## 8. Add apps
+## 9. Add apps
 
-Apps: on first visit, choose `tank` as the pool for apps.
+Apps: on first visit, choose `tank` as the pool for apps. TrueNAS creates a hidden `ix-apps`
+dataset for itself; leave it alone.
 
-- **Netdata:** not needed. TrueNAS's Reporting page covers the same metrics.
-- **Uptime Kuma:** install it from the app catalog, or reuse this repo's compose file with
-  Discover Apps, the menu next to Custom App, Install via YAML. Paste
-  [`compose/uptime-kuma/compose.yml`](../compose/uptime-kuma/compose.yml) with `${APPDATA}`
-  replaced by `/mnt/tank/appdata/uptime-kuma` and `${TZ}` by your timezone, and create that folder
-  first. TrueNAS mounts pools under `/mnt`.
+Install each app from this repo's compose file, not from the app catalog. Catalog apps run as a
+different user and keep data in their own layout, so their data would not carry over to Ubuntu.
 
-Keep app data in `appdata/<app>` so it is snapshotted, backed up, and found by the Ubuntu playbook
-after a switch.
+1. Create the app's data folder: `sudo mkdir -p /mnt/tank/appdata/uptime-kuma`.
+2. Discover Apps, the menu next to Custom App, Install via YAML.
+3. Paste [`compose/uptime-kuma/compose.yml`](../compose/uptime-kuma/compose.yml) with `${APPDATA}`
+   replaced by `/mnt/tank/appdata/uptime-kuma` and `${TZ}` by your timezone.
 
-## Switching to Ubuntu
+Skip Netdata: TrueNAS's Reporting page covers the same metrics.
 
-The pool, datasets and app data carry over; the OS, users, shares and backup jobs are rebuilt by
-the playbook.
+## 10. Save the configuration
 
-1. **Record your setup:** dataset names, share users and apps. They go into
-   `ansible/inventory.yml`.
-2. **Export the pool:** Storage, Export/Disconnect. Leave **Destroy data** unchecked. If the
-   TrueNAS install is already gone, skip this and add `-f` when importing.
-3. **Install Ubuntu** on the boot drive and follow [the Ubuntu guide](ubuntu.md) steps 1 to 4.
-4. **Import the pool** on the NAS:
-
-   ```bash
-   sudo apt install zfsutils-linux
-   sudo zpool import tank        # add -f if it was not exported
-   ```
-
-   If ZFS refuses because of unsupported features, the pool is newer than Ubuntu's ZFS; use a newer
-   Ubuntu release. Datasets mount at `/tank/...` (TrueNAS showed `/mnt/tank/...` only because it
-   imports pools under `/mnt`).
-5. **Run `make apply`.** It adopts the existing datasets and adds shares, snapshots, apps, backups
-   and alerts. It also sets the playbook's ZFS defaults on them (`compression=lz4`, `atime=off`,
-   `xattr=sa`, `acltype=posixacl`).
-6. **Fix file ownership:** TrueNAS user IDs start at 3000 and Ubuntu's at 1000, so files belong to
-   an unknown user. Hand them to the share group:
-
-   ```bash
-   sudo chgrp -R nasusers /tank/media /tank/documents /tank/photos
-   sudo chmod -R g+rwX /tank/media /tank/documents /tank/photos
-   ```
-
-   App folders under `/tank/appdata` may need the owner each app's container expects.
-7. **Start fresh offsite backups:** restic cannot read Cloud Sync's copies. Point
-   `nas_backup_repository` at a new bucket, and keep the old one until restic has a few weeks of
-   history.
+System, General Settings, Manage Configuration, Download File (include the password secret seed).
+Keep it off the NAS. If you switch to Ubuntu and later come back, uploading this file restores
+the users, shares and tasks in one step.

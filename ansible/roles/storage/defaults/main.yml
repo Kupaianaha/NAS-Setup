@@ -1,8 +1,11 @@
 ---
 storage_pool: "{{ nas_pool }}"
-storage_layout: "{{ nas_pool_layout }}"
-storage_disks: "{{ nas_pool_disks }}"
+storage_layout: "{{ nas_pool_layout | default('') }}"
+storage_disks: "{{ nas_pool_disks | default([]) }}"
 storage_ashift: 12
+# Limit the pool to features every OpenZFS 2.2+ system can import (Ubuntu 24.04 and 26.04, TrueNAS),
+# so the pool can move between Ubuntu and TrueNAS in either direction
+storage_compatibility: openzfs-2.2
 # Must equal storage_pool before a missing pool is created; create-pool.yml prompts for it
 storage_create_confirm: ""
 # Each entry: name, optional snapshots (default true) and properties (dict of ZFS properties)

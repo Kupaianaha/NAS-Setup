@@ -10,6 +10,7 @@ nas:
     nas_lan_cidr: 192.168.1.0/24       # SSH, SMB and mDNS are only allowed from here
 
     nas_pool: tank
+    # Only used by `make create-pool`; leave as is when importing a pool from TrueNAS
     nas_pool_layout: raidz2            # single | mirror | raidz1 | raidz2 | raidz3
     nas_pool_disks:                    # stable names from: ls -l /dev/disk/by-id/
       - /dev/disk/by-id/ata-EXAMPLE_DISK_1
@@ -32,11 +33,14 @@ nas:
       - name: appdata                  # app data; required when nas_apps is not empty
         backup: true
 
-    nas_users: [nasuser]               # Samba accounts; passwords live in the vault
+    # Samba accounts, all in group nasusers (GID 3000). Give each the same uid as on TrueNAS,
+    # counting up from 3000, so file ownership survives a switch. Passwords live in the vault.
+    nas_users:
+      - {name: nasuser, uid: 3000}
     nas_apps: [uptime-kuma, netdata]   # folders under compose/
 
     nas_backup_enabled: true
-    nas_backup_repository: s3:https://s3.us-west-004.backblazeb2.com/your-bucket
+    nas_backup_repository: s3:https://s3.us-west-004.backblazeb2.com/your-bucket/restic
     nas_alerts_enabled: true           # the ntfy topic URL goes in the vault
 
     # Optional settings at their defaults

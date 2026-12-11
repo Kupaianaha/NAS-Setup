@@ -33,7 +33,7 @@ flowchart LR
     playbook -->|"make apply"| ubuntu
     truenas --> pool
     ubuntu --> pool
-    truenas -. "switch: export, then zpool import" .-> ubuntu
+    truenas <-.->|"switch either way:<br/>export, then import the pool"| ubuntu
     pool --> clients["Computers and phones<br/>on your LAN"]
     pool --> offsite[("Offsite backup<br/>Backblaze B2")]
 ```
@@ -41,11 +41,12 @@ flowchart LR
 | | TrueNAS SCALE (primary) | Ubuntu + Ansible (fallback) |
 |---|---|---|
 | Set up with | Web UI, following [docs/truenas.md](docs/truenas.md) | `make apply`, following [docs/ubuntu.md](docs/ubuntu.md) |
+| Users | Group `nasusers` (GID 3000), users from UID 3000 | Same IDs, set in the inventory |
 | Storage | ZFS pool `tank` with datasets media, documents, photos, appdata | Same pool, imported or created |
 | Snapshots | Periodic snapshot tasks | sanoid |
 | Shares | SMB, LAN only | Samba (SMB3), LAN only |
 | Apps | Uptime Kuma from `compose/` | Uptime Kuma and Netdata from `compose/` |
-| Offsite backup | Cloud Sync to Backblaze B2 | restic to Backblaze B2 |
+| Offsite backup | Cloud Sync to `truenas/` in a Backblaze B2 bucket | restic to `restic/` in the same bucket |
 | Alerts | Built-in alerts, to ntfy by email | smartd, ZED and failed jobs to ntfy |
 
 ## Quick start
@@ -71,10 +72,17 @@ The NAS is then at `smb://nas.local/media`, with Uptime Kuma on port 3001 and Ne
 To change anything later, edit `ansible/inventory.yml` and run `make apply` again. The full guide,
 including backups, restores and alerts, is [docs/ubuntu.md](docs/ubuntu.md).
 
+## Switching
+
+Both setups follow the same rules (pool features, ACLs, user and group IDs, share names, app
+folders, backup folders), so moving between them in either direction is an export and an import
+with nothing to copy. [docs/switching.md](docs/switching.md) lists the rules and the steps.
+
 ## Layout
 
 ```text
-docs/truenas.md      TrueNAS setup checklist and how to switch to Ubuntu
+docs/truenas.md      TrueNAS setup checklist
+docs/switching.md    the rules both setups share, and how to switch either way
 docs/ubuntu.md       Ubuntu setup guide and how the playbook works
 compose/             one folder per app, used by both
 ansible/             playbook, roles and example inventory for Ubuntu

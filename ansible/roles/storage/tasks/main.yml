@@ -28,6 +28,19 @@
   ansible.builtin.import_tasks: create_pool.yml
   when: storage_pool_check.rc != 0 and storage_create_confirm | length > 0
 
+# An imported pool may come without the setting; this stops `zpool upgrade` from enabling
+# features the other system cannot read. It never disables features already enabled.
+- name: Read the pool's feature compatibility
+  ansible.builtin.command: zpool get -H -o value compatibility {{ storage_pool }}
+  register: storage_compatibility_current
+  changed_when: false
+  check_mode: false
+
+- name: Keep the pool importable by both Ubuntu and TrueNAS
+  ansible.builtin.command: zpool set compatibility={{ storage_compatibility }} {{ storage_pool }}
+  when: storage_compatibility_current.stdout != storage_compatibility
+  changed_when: true
+
 - name: Create datasets
   community.general.zfs:
     name: "{{ storage_pool }}/{{ item.name }}"

@@ -7,16 +7,19 @@
 - name: Create share group
   ansible.builtin.group:
     name: "{{ samba_group }}"
+    gid: "{{ samba_group_gid }}"
     state: present
 
 - name: Create share users without a login shell
   ansible.builtin.user:
-    name: "{{ item }}"
-    groups: ["{{ samba_group }}"]
-    append: true
+    name: "{{ item.name }}"
+    uid: "{{ item.uid }}"
+    group: "{{ samba_group }}"
     shell: /usr/sbin/nologin
     create_home: false
   loop: "{{ samba_users }}"
+  loop_control:
+    label: "{{ item.name }}"
 
 - name: List existing Samba accounts
   ansible.builtin.command: pdbedit -L
@@ -27,12 +30,14 @@
 # Only new accounts get a password; rotate existing ones by hand with smbpasswd
 - name: Add missing Samba accounts
   ansible.builtin.shell:
-    cmd: set -o pipefail && printf '%s\n%s\n' "$SMB_PASS" "$SMB_PASS" | smbpasswd -s -a {{ item | quote }}
+    cmd: set -o pipefail && printf '%s\n%s\n' "$SMB_PASS" "$SMB_PASS" | smbpasswd -s -a {{ item.name | quote }}
     executable: /bin/bash
   environment:
-    SMB_PASS: "{{ samba_passwords[item] }}"
+    SMB_PASS: "{{ samba_passwords[item.name] }}"
   loop: "{{ samba_users }}"
-  when: item not in (samba_existing.stdout_lines | map('regex_replace', ':.*$', '') | list)
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.name not in (samba_existing.stdout_lines | map('regex_replace', ':.*$', '') | list)
   changed_when: true
   no_log: true
 

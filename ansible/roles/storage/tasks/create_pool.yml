@@ -57,7 +57,7 @@
 - name: Create pool
   ansible.builtin.command:
     cmd: >-
-      zpool create -o ashift={{ storage_ashift }}
+      zpool create -o ashift={{ storage_ashift }} -o compatibility={{ storage_compatibility }}
       {% for name, value in storage_default_properties.items() %}-O {{ name }}={{ value | quote }} {% endfor %}
       {{ storage_pool | quote }}
       {{ '' if storage_layout == 'single' else storage_layout }}

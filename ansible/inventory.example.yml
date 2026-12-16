@@ -5,7 +5,7 @@ nas:
   hosts:
     nas:                               # also the hostname: the LAN finds it as nas.local
       ansible_host: 192.168.1.50       # reserve this IP in your router
-      ansible_user: admin              # sudo user created during the OS install
+      ansible_user: nasadmin           # sudo user created during the OS install (not admin)
   vars:
     nas_lan_cidr: 192.168.1.0/24       # SSH, SMB and mDNS are only allowed from here
 

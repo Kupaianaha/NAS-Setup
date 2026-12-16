@@ -56,7 +56,7 @@ flowchart LR
 alerts and apps.
 
 **Ubuntu + Ansible:** install Ubuntu Server 24.04 or 26.04 with OpenSSH, give it a fixed IP, and
-copy your SSH key to it (`ssh-copy-id admin@192.168.1.50`). Then, on your workstation or the NAS:
+copy your SSH key to it (`ssh-copy-id nasadmin@192.168.1.50`). Then, on your workstation or the NAS:
 
 ```bash
 git clone https://github.com/Kupaianaha/NAS-Setup.git && cd NAS-Setup
@@ -64,12 +64,11 @@ make setup          # Ansible into .venv; creates ansible/inventory.yml
 $EDITOR ansible/inventory.yml
 make vault          # encrypted secrets: Samba passwords, B2 keys, ntfy topic
 make create-pool    # new disks only; asks you to type the pool name
-make plan           # dry run
 make apply          # add LOCAL=1 to any of these when running on the NAS itself
 ```
 
 The NAS is then at `smb://nas.local/media`, with Uptime Kuma on port 3001 and Netdata on 19999.
-To change anything later, edit `ansible/inventory.yml` and run `make apply` again. The full guide,
+To change anything later, edit `ansible/inventory.yml`, preview with `make plan`, and run `make apply`. The full guide,
 including backups, restores and alerts, is [docs/ubuntu.md](docs/ubuntu.md).
 
 ## Switching

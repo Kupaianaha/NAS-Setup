@@ -9,12 +9,13 @@ the pool can move back to TrueNAS just as easily.
 ## 1. Install the server
 
 1. Install Ubuntu Server 24.04 or 26.04 LTS on the boot drive (leave the data drives alone).
-2. Create an admin user during install and enable OpenSSH.
+2. Create an admin user named `nasadmin` during install and enable OpenSSH. Avoid `admin`:
+   Ubuntu already has a system group with that name, so the user cannot be created.
 3. Give the NAS a fixed IP address, for example with a DHCP reservation in your router.
    These docs use `192.168.1.50`; replace it with yours. After the first `make apply` the NAS is
    also reachable as `nas.local`.
 4. Copy your SSH key to it (run `ssh-keygen` first if you have none):
-   `ssh-copy-id admin@192.168.1.50`. Do this even when running the playbook on the NAS itself.
+   `ssh-copy-id nasadmin@192.168.1.50`. Do this even when running the playbook on the NAS itself.
 
 > **Warning:** the firewall only allows SSH from `nas_lan_cidr`, and the playbook turns off SSH
 > password login unless `base_ssh_disable_password_auth: false`. It refuses to do that if the admin
@@ -112,8 +113,8 @@ make apply LOCAL=1                 # when running on the NAS itself
 ```
 
 Each run asks for the admin user's sudo password (press Enter if sudo needs none) and, once the
-vault exists, the vault password. The first `plan` on a fresh server can report failures a real
-run would not hit, because some checks depend on packages that `apply` installs first.
+vault exists, the vault password. Use `make plan` once the NAS is set up: on a fresh server it stops
+at the first service whose package `apply` would install, so go straight to `make apply` there.
 
 ## 7. Use it
 

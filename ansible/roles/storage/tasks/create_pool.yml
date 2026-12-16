@@ -34,16 +34,17 @@
 
 - name: Require blank disks
   ansible.builtin.assert:
-    that:
-      - item.0.stdout | trim | length == 0
-      - item.1.stdout_lines | length == 1
+    that: storage_disks_in_use | length == 0
     fail_msg: >-
-      {{ item.0.item }} is not blank (partitions or signatures found). Refusing to erase it;
-      wipe it yourself only if you are sure nothing on it is needed.
+      Not blank (partitions or signatures found): {{ storage_disks_in_use | join(', ') }}.
+      Refusing to erase them; wipe them yourself only if you are sure nothing on them is needed.
     quiet: true
-  loop: "{{ storage_disk_signatures.results | zip(storage_disk_partitions.results) | list }}"
-  loop_control:
-    label: "{{ item.0.item }}"
+  vars:
+    # In use if wipefs printed any signature, or lsblk printed a line below the disk (a partition)
+    storage_disks_in_use: >-
+      {{ ((storage_disk_signatures.results | selectattr('stdout') | map(attribute='item') | list)
+          + (storage_disk_partitions.results | selectattr('stdout_lines.1', 'defined') | map(attribute='item') | list))
+         | unique }}
 
 - name: Require typed confirmation
   ansible.builtin.assert:

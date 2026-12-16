@@ -5,5 +5,11 @@ set -euo pipefail
 
 readonly UNIT="${1:?usage: nas-unit-failed UNIT}"
 
-journalctl -u "$UNIT" -n 25 --no-pager -o cat |
+# Show only the run that failed; -u alone mixes in earlier, successful runs
+invocation=$(systemctl show -p InvocationID --value "$UNIT")
+if [[ -n "$invocation" ]]; then
+  journalctl _SYSTEMD_INVOCATION_ID="$invocation" + INVOCATION_ID="$invocation" -n 25 --no-pager -o cat
+else
+  journalctl -u "$UNIT" -n 25 --no-pager -o cat
+fi |
   /usr/local/sbin/nas-notify "${UNIT} failed on $(hostname)" high

@@ -23,7 +23,9 @@ or fix.
 ## 2. Create the pool
 
 Create the pool from the shell rather than the Storage page. This is the only way to limit it to
-ZFS features that Ubuntu can also read; a pool created in the UI may not import on Ubuntu.
+ZFS features that Ubuntu can also read. A pool created in the UI has newer features turned on; it
+still imports on Ubuntu until one of them is used (RAIDZ expansion, dedup or very long file names,
+for example), and after that it no longer does.
 
 1. Open System, Shell and find the data disks' stable names with `ls -l /dev/disk/by-id/` (use
    the whole-disk entries, not `-part1`).

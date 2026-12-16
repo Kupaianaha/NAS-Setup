@@ -6,3 +6,5 @@ exclude_paths:
   - .venv/
   - ansible/collections/
   - compose/
+  # Encrypted; ansible-lint cannot read it without the vault password
+  - ansible/group_vars/nas/vault.yml

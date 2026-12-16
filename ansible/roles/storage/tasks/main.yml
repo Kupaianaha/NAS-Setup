@@ -50,6 +50,15 @@
   loop_control:
     label: "{{ item.name }}"
 
+# The sanoid package does not create its config directory on every release
+- name: Create the sanoid config directory
+  ansible.builtin.file:
+    path: /etc/sanoid
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Configure sanoid snapshots
   ansible.builtin.template:
     src: sanoid.conf.j2

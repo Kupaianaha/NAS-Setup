@@ -48,7 +48,7 @@ They are what make a switch lossless, so keep them when you change either setup.
    sudo zpool import tank        # add -f if it was not exported
    ```
 
-5. **Run `make plan`, then `make apply`.** It adopts the existing datasets and adds the shares,
+5. **Run `make apply`.** It adopts the existing datasets and adds the shares,
    snapshots, apps, backups and alerts. Files already belong to the right users, so there is
    nothing to fix.
 6. **Check:** open `smb://nas.local/media` from a device that was signed in before, and open each

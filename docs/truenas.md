@@ -132,13 +132,35 @@ Protection, S.M.A.R.T. Tests. Schedule a short test daily and a long test monthl
 Apps: on first visit, choose `tank` as the pool for apps. TrueNAS creates a hidden `ix-apps`
 dataset for itself; leave it alone.
 
-Install each app from this repo's compose file, not from the app catalog. Catalog apps run as a
-different user and keep data in their own layout, so their data would not carry over to Ubuntu.
+Apps are optional; install only the ones you want. Install each from this repo's compose file, not
+from the app catalog. Catalog apps run as a different user and keep data in their own layout, so
+their data would not carry over to Ubuntu. The [app table](ubuntu.md#apps) lists what each one does,
+its port and what to do on the first visit.
 
-1. Create the app's data folder: `sudo mkdir -p /mnt/tank/appdata/uptime-kuma`.
+1. Create the app's data folder, and any folders listed under `x-nas: folders` in its compose file,
+   for example for Jellyfin:
+
+   ```bash
+   sudo mkdir -p /mnt/tank/appdata/jellyfin
+   sudo mkdir -p /mnt/tank/media/movies /mnt/tank/media/shows /mnt/tank/media/music
+   sudo chown root:nasusers /mnt/tank/media/movies /mnt/tank/media/shows /mnt/tank/media/music
+   sudo chmod 2775 /mnt/tank/media/movies /mnt/tank/media/shows /mnt/tank/media/music
+   ```
+
 2. Discover Apps, the menu next to Custom App, Install via YAML.
-3. Paste [`compose/uptime-kuma/compose.yml`](../compose/uptime-kuma/compose.yml) with `${APPDATA}`
-   replaced by `/mnt/tank/appdata/uptime-kuma` and `${TZ}` by your timezone.
+3. Paste the app's `compose/<app>/compose.yml` with these replaced:
+
+   | In the file | Replace with |
+   |---|---|
+   | `${APPDATA}` | `/mnt/tank/appdata/<app>` |
+   | `${POOL}` | `/mnt/tank` |
+   | `${TZ}` | your timezone, e.g. `America/Los_Angeles` |
+   | `${NAS_HOST}`, `${NAS_IP}` | `nas.local` and the NAS's IP (Nextcloud only) |
+   | `${DB_PASSWORD}` | the app's database password from your password manager (Immich, Nextcloud) |
+   | `${ADMIN_PASSWORD}` | Nextcloud's first admin password |
+
+   Use the same database password as in the Ubuntu vault: the database keeps it, so a switch only
+   works if both sides match.
 
 Skip Netdata: TrueNAS's Reporting page covers the same metrics.
 

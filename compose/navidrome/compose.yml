@@ -1,0 +1,17 @@
+---
+# Music streaming to Subsonic-compatible apps: http://nas.local:4533
+x-nas:
+  folders: [media/music]
+
+services:
+  navidrome:
+    image: deluan/navidrome:latest
+    container_name: navidrome
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - ${APPDATA}:/data
+      - ${POOL}/media/music:/music:ro
+    ports:
+      - "4533:4533"

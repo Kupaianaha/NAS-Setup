@@ -45,7 +45,7 @@ flowchart LR
 | Storage | ZFS pool `tank` with datasets media, documents, photos, appdata | Same pool, imported or created |
 | Snapshots | Periodic snapshot tasks | sanoid |
 | Shares | SMB, LAN only | Samba (SMB3), LAN only |
-| Apps | Uptime Kuma from `compose/` | Uptime Kuma and Netdata from `compose/` |
+| Apps (optional) | Jellyfin, Immich, Navidrome, Audiobookshelf, Nextcloud, Uptime Kuma, from `compose/` | The same apps, listed in `nas_apps` |
 | Offsite backup | Cloud Sync to `truenas/` in a Backblaze B2 bucket | restic to `restic/` in the same bucket |
 | Alerts | Built-in alerts, to ntfy by email | smartd, ZED and failed jobs to ntfy |
 
@@ -67,9 +67,11 @@ make create-pool    # new disks only; asks you to type the pool name
 make apply          # add LOCAL=1 to any of these when running on the NAS itself
 ```
 
-The NAS is then at `smb://nas.local/media`, with Uptime Kuma on port 3001 and Netdata on 19999.
-To change anything later, edit `ansible/inventory.yml`, preview with `make plan`, and run `make apply`. The full guide,
-including backups, restores and alerts, is [docs/ubuntu.md](docs/ubuntu.md).
+The NAS is then at `smb://nas.local/media`, with the apps listed in `nas_apps` on their ports
+([list](docs/ubuntu.md#apps)). Apps are optional: an empty `nas_apps` gives a storage-only NAS.
+To change anything later, edit `ansible/inventory.yml`, preview with `make plan`, and run
+`make apply`. The full guide, including backups, restores and alerts, is
+[docs/ubuntu.md](docs/ubuntu.md).
 
 ## Switching
 

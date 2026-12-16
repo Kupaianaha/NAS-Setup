@@ -40,5 +40,6 @@ jobs:
       - name: Validate compose files
         run: |
           for file in compose/*/compose.yml; do
-            APPDATA=/tmp TZ=UTC docker compose -f "$file" config --quiet
+            APPDATA=/tmp POOL=/tmp TZ=UTC NAS_HOST=nas.local NAS_IP=192.0.2.1 DB_PASSWORD=ci ADMIN_PASSWORD=ci \
+              docker compose -f "$file" config --quiet
           done

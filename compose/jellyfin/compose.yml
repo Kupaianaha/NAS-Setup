@@ -1,0 +1,27 @@
+---
+# Movies, shows and music from the media dataset: http://nas.local:8096
+x-nas:
+  folders: [media/movies, media/shows, media/music]
+
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12
+    container_name: jellyfin
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - ${APPDATA}/config:/config
+      # Transcodes and image caches are large and rebuildable, so keep them out of backups
+      - jellyfin-cache:/cache
+      # Read-only: Jellyfin never needs to change your media
+      - ${POOL}/media:/media:ro
+    ports:
+      - "8096:8096"
+    # Hardware transcoding (Intel Quick Sync or AMD): uncomment once the NAS has /dev/dri, then
+    # pick the device under Dashboard, Playback, Transcoding
+    # devices:
+    #   - /dev/dri:/dev/dri
+
+volumes:
+  jellyfin-cache:

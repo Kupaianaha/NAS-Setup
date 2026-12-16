@@ -1,0 +1,20 @@
+---
+# Audiobooks and podcasts with progress sync: http://nas.local:13378
+x-nas:
+  folders: [media/audiobooks, media/podcasts]
+
+services:
+  audiobookshelf:
+    image: advplyr/audiobookshelf:latest
+    container_name: audiobookshelf
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - ${APPDATA}/config:/config
+      - ${APPDATA}/metadata:/metadata
+      - ${POOL}/media/audiobooks:/audiobooks:ro
+      # Writable: Audiobookshelf downloads new podcast episodes here
+      - ${POOL}/media/podcasts:/podcasts
+    ports:
+      - "13378:80"

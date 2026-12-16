@@ -124,8 +124,35 @@ not, use the IP instead.
 
 - SMB: `smb://nas.local/media` (macOS) or `\\nas.local\media` (Windows)
 - Linux: `sudo mount -t cifs //nas.local/media /mnt/media -o username=nasuser`
-- Uptime Kuma: `http://nas.local:3001`
-- Netdata (live metrics): `http://nas.local:19999`
+- Apps: `http://nas.local:<port>`, see below
+
+### Apps
+
+Apps are optional: list the ones you want in `nas_apps` and run `make apply`. With an empty list the
+NAS is storage only and Docker is not even installed. Taking an app out of the list stops it on the
+next `make apply` and keeps its data in `appdata/<app>`, so adding it back picks up where it left off.
+
+| App | What it does | Address | Reads | First visit |
+|---|---|---|---|---|
+| Uptime Kuma | Checks that services are up | `:3001` | | Create the admin account |
+| Netdata | Live system metrics | `:19999` | | (Ubuntu only) |
+| Jellyfin | Movies, shows and music | `:8096` | `media` (read-only) | Wizard; add libraries `/media/movies`, `/media/shows`, `/media/music` |
+| Immich | Phone photo backup and search | `:2283` | `photos` (read-only) | Create the admin; add `/mnt/photos` as an External Library to show existing photos |
+| Navidrome | Music streaming | `:4533` | `media/music` (read-only) | Create the admin account |
+| Audiobookshelf | Audiobooks and podcasts | `:13378` | `media/audiobooks`, writes `media/podcasts` | Create the root user; add libraries `/audiobooks` and `/podcasts` |
+| Nextcloud | File sync, calendar, contacts | `:8080` | | Log in as `admin` with `ADMIN_PASSWORD` from the vault |
+
+- **Media folders:** apps create the folders they read (`media/movies`, `media/music` and so on) as
+  group-writable for `nasusers`, so you can fill them over SMB.
+- **Secrets:** Immich and Nextcloud need a database password in the vault, under
+  `vault_app_secrets` (letters and digits only); Nextcloud also needs a first admin password. Keep
+  the database passwords in your password manager too: the databases remember them, so the TrueNAS
+  install needs the same ones.
+- **Resources:** Immich's machine learning wants about 4 GB of RAM to itself. Jellyfin converts video
+  that a device cannot play directly; for that to be smooth, use an Intel CPU with Quick Sync (or an
+  AMD GPU) and uncomment the `devices` lines in `compose/jellyfin/compose.yml`.
+- **Backups:** app data in `appdata` (including Immich uploads and both databases) is snapshotted
+  and backed up offsite. Caches and Jellyfin's transcodes live in Docker volumes and are not.
 
 ## 8. Backups and restores
 
@@ -208,7 +235,9 @@ ansible/
 ### Adding an app
 
 1. Create `compose/<name>/compose.yml`. Use `${APPDATA}` for persistent data (it becomes
-   `/tank/appdata/<name>`) and `${TZ}` for the timezone.
+   `/tank/appdata/<name>`), `${POOL}` for the pool (`/tank`) and `${TZ}` for the timezone.
+   `${NAS_HOST}` and `${NAS_IP}` hold the NAS's name and address. Do not use an `env_file`: TrueNAS
+   installs the same file by pasting it, with no `.env` next to it.
 2. If it uses `network_mode: host`, declare its ports at the top of the file so the playbook opens
    them to the LAN:
 
@@ -216,6 +245,9 @@ ansible/
    x-nas:
      firewall_ports: [8080]
    ```
+
+   Under the same `x-nas` key, `folders` lists pool folders the app needs (created group-writable
+   for `nasusers`) and `secrets` lists variables whose values come from `vault_app_secrets.<name>`.
 
 3. Add `<name>` to `nas_apps` in `ansible/inventory.yml`.
 4. Run `make apply ARGS="--tags docker"`.

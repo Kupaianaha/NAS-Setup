@@ -19,6 +19,7 @@ They are what make a switch lossless, so keep them when you change either setup.
 | Shares | One per dataset, named after it | `\\nas.local\media` keeps working |
 | Network | Hostname `nas`, IP from a router reservation | Same address and `nas.local` on the same hardware |
 | Apps | Installed from `compose/`, data in `appdata/<app>` | The same containers find the same data |
+| App passwords | The same database passwords for Immich and Nextcloud | Their databases keep the password they were created with |
 | Offsite | One B2 bucket: TrueNAS in `truenas/`, restic in `restic/` | A switch never overwrites the other's backups |
 
 ## Before any switch

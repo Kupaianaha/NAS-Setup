@@ -1,4 +1,12 @@
 ---
+- name: Create the media folders used by {{ docker_stack }}
+  ansible.builtin.file:
+    path: "{{ docker_pool_root }}/{{ item }}"
+    state: directory
+    group: "{{ docker_share_group }}"
+    mode: "2775"
+  loop: "{{ docker_app_meta[docker_stack].folders | default([]) }}"
+
 - name: Copy compose files for {{ docker_stack }}
   ansible.builtin.copy:
     src: "{{ docker_compose_source }}/{{ docker_stack }}/"
@@ -15,6 +23,8 @@
     owner: root
     group: root
     mode: "0600"
+  # Holds app secrets, so never print it in plan diffs
+  diff: false
 
 - name: Start {{ docker_stack }}
   community.docker.docker_compose_v2:

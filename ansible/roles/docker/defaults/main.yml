@@ -1,8 +1,14 @@
 ---
 docker_users: "{{ [ansible_user] if ansible_user is defined else [] }}"
 docker_stacks_dir: /opt/stacks
-docker_appdata_root: /{{ nas_pool }}/appdata
-# Names of directories under compose/ to deploy
-docker_stacks: "{{ nas_apps }}"
+docker_pool_root: /{{ nas_pool }}
+docker_appdata_root: "{{ docker_pool_root }}/appdata"
+# Names of directories under compose/ to deploy; apps removed from this list are stopped
+docker_stacks: "{{ nas_apps | default([]) }}"
 docker_compose_source: "{{ playbook_dir }}/../compose"
 docker_lan_cidr: "{{ nas_lan_cidr }}"
+# Folders an app declares under x-nas.folders get this group, like the Samba shares
+docker_share_group: nasusers
+docker_share_gid: 3000
+# Per app, the values for the names it lists under x-nas.secrets
+docker_app_secrets: "{{ vault_app_secrets | default({}) }}"

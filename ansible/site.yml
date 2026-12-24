@@ -20,7 +20,6 @@
       when: nas_datasets | selectattr('share', 'defined') | list | length > 0
     - role: docker
       tags: [docker]
-      when: nas_apps | default([]) | length > 0
     - role: backup
       tags: [backup]
       when: nas_backup_enabled | default(false)

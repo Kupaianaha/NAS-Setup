@@ -9,4 +9,11 @@ vault_restic_env:                      # Backblaze B2: key ID and application ke
   AWS_ACCESS_KEY_ID: change-me
   AWS_SECRET_ACCESS_KEY: change-me
 vault_ntfy_url: https://ntfy.sh/replace-with-a-long-random-topic
+# Database passwords for apps that list secrets in their compose file; letters and digits only
+vault_app_secrets:
+  immich:
+    DB_PASSWORD: change-me
+  nextcloud:
+    DB_PASSWORD: change-me
+    ADMIN_PASSWORD: change-me           # first login as admin; change it later in Nextcloud
 # vault_ntfy_token: tk_example         # only for self-hosted or reserved topics

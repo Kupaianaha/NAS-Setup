@@ -37,7 +37,10 @@ nas:
     # counting up from 3000, so file ownership survives a switch. Passwords live in the vault.
     nas_users:
       - {name: nasuser, uid: 3000}
-    nas_apps: [uptime-kuma, netdata]   # folders under compose/
+    # Optional apps, folders under compose/. Leave the list empty for a storage-only NAS; removing an
+    # app stops it and keeps its data in appdata. Available: uptime-kuma, netdata, jellyfin, immich,
+    # navidrome, audiobookshelf, nextcloud (immich and nextcloud need a secret in the vault)
+    nas_apps: [uptime-kuma, netdata]
 
     nas_backup_enabled: true
     nas_backup_repository: s3:https://s3.us-west-004.backblazeb2.com/your-bucket/restic

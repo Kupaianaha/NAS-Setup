@@ -1,0 +1,48 @@
+---
+# Turning an app off stops it and removes its deployment, never its data in appdata
+- name: Check for deployed apps
+  ansible.builtin.stat:
+    path: "{{ docker_stacks_dir }}"
+  register: docker_stacks_dir_stat
+
+- name: List deployed apps
+  ansible.builtin.find:
+    paths: "{{ docker_stacks_dir }}"
+    file_type: directory
+  register: docker_deployed
+  when: docker_stacks_dir_stat.stat.isdir | default(false)
+
+- name: Work out which apps were turned off
+  ansible.builtin.set_fact:
+    docker_removed: >-
+      {{ docker_deployed.files | default([]) | map(attribute='path') | map('basename')
+         | difference(docker_stacks) }}
+
+- name: Read the settings of apps turned off
+  ansible.builtin.slurp:
+    src: "{{ docker_stacks_dir }}/{{ item }}/compose.yml"
+  loop: "{{ docker_removed }}"
+  register: docker_removed_compose
+
+- name: Stop apps turned off
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_stacks_dir }}/{{ item }}"
+    state: absent
+  loop: "{{ docker_removed }}"
+
+- name: Close firewall ports of apps turned off
+  community.general.ufw:
+    rule: allow
+    port: "{{ item | string }}"
+    proto: tcp
+    from_ip: "{{ docker_lan_cidr }}"
+    delete: true
+  loop: >-
+    {{ docker_removed_compose.results | map(attribute='content') | map('b64decode') | map('from_yaml')
+       | map(attribute='x-nas', default={}) | map(attribute='firewall_ports', default=[]) | flatten | unique }}
+
+- name: Remove deployments of apps turned off
+  ansible.builtin.file:
+    path: "{{ docker_stacks_dir }}/{{ item }}"
+    state: absent
+  loop: "{{ docker_removed }}"

@@ -16,10 +16,25 @@
     preflight_apps_missing: >-
       {{ nas_apps | default([]) | map('regex_replace', '^', playbook_dir ~ '/../compose/')
          | map('regex_replace', '$', '/compose.yml') | reject('file') | map('dirname') | map('basename') | list }}
+    preflight_app_secrets: >-
+      {{ (vault_app_secrets | default({})).values() | map('dict2items') | flatten
+         | map(attribute='value') | map('string') | list }}
+    # Each enabled app's x-nas.secrets, as app/NAME, that the vault does not provide
+    preflight_app_secrets_missing: >-
+      {%- set missing = [] -%}
+      {%- for app in nas_apps | default([]) if app not in preflight_apps_missing -%}
+      {%- set wanted = (lookup('ansible.builtin.file', playbook_dir ~ '/../compose/' ~ app ~ '/compose.yml')
+                       | from_yaml).get('x-nas', {}).get('secrets', []) -%}
+      {%- for name in wanted if not (vault_app_secrets | default({})).get(app, {}).get(name) -%}
+      {%- set _ = missing.append(app ~ '/' ~ name) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ missing }}
     preflight_secrets: >-
       {{ (vault_samba_passwords | default({})).values() | list
          + (vault_restic_env | default({})).values() | list
-         + [vault_restic_password | default(''), vault_ntfy_url | default('')] }}
+         + [vault_restic_password | default(''), vault_ntfy_url | default('')]
+         + preflight_app_secrets }}
   loop:
     - check: unique datasets
       ok: "{{ preflight_dataset_names | unique | length == preflight_dataset_names | length }}"
@@ -54,6 +69,14 @@
     - check: apps exist
       ok: "{{ preflight_apps_missing | length == 0 }}"
       problem: "no compose/<app>/compose.yml for: {{ preflight_apps_missing | join(', ') }}"
+    - check: app secrets
+      ok: "{{ preflight_app_secrets_missing | length == 0 }}"
+      problem: "add to vault_app_secrets in the vault: {{ preflight_app_secrets_missing | join(', ') }}"
+    - check: app secret format
+      ok: >-
+        {{ preflight_app_secrets | reject('equalto', 'change-me')
+           | reject('match', '^[A-Za-z0-9]+$') | list | length == 0 }}
+      problem: values in vault_app_secrets may only use letters and digits
     - check: appdata dataset
       ok: "{{ nas_apps | default([]) | length == 0 or 'appdata' in preflight_dataset_names }}"
       problem: apps need a dataset named appdata in nas_datasets

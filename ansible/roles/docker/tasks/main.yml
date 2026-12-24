@@ -1,51 +1,63 @@
 ---
-- name: Add Docker apt repository
-  ansible.builtin.deb822_repository:
-    name: docker
-    types: deb
-    uris: https://download.docker.com/linux/{{ ansible_distribution | lower }}
-    suites: "{{ ansible_distribution_release }}"
-    components: stable
-    signed_by: https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg
+- name: Undeploy apps removed from nas_apps
+  ansible.builtin.import_tasks: remove.yml
 
-- name: Install Docker Engine and Compose plugin
-  ansible.builtin.apt:
-    name:
-      - docker-ce
-      - docker-ce-cli
-      - containerd.io
-      - docker-buildx-plugin
-      - docker-compose-plugin
-    state: present
-    update_cache: true
+- name: Install Docker and deploy apps
+  when: docker_stacks | length > 0
+  block:
+    - name: Add Docker apt repository
+      ansible.builtin.deb822_repository:
+        name: docker
+        types: deb
+        uris: https://download.docker.com/linux/{{ ansible_distribution | lower }}
+        suites: "{{ ansible_distribution_release }}"
+        components: stable
+        signed_by: https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg
 
-- name: Let admin users run docker
-  ansible.builtin.user:
-    name: "{{ item }}"
-    groups: [docker]
-    append: true
-  loop: "{{ docker_users }}"
+    - name: Install Docker Engine and Compose plugin
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: true
 
-# Host-network apps list the ports UFW must open in an x-nas block, which Compose ignores
-- name: Read the ports each app needs
-  ansible.builtin.set_fact:
-    docker_firewall_ports: >-
-      {{ docker_firewall_ports | default([])
-         + (lookup('ansible.builtin.file', docker_compose_source ~ '/' ~ item ~ '/compose.yml')
-            | from_yaml).get('x-nas', {}).get('firewall_ports', []) }}
-  loop: "{{ docker_stacks }}"
+    - name: Let admin users run docker
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: [docker]
+        append: true
+      loop: "{{ docker_users }}"
 
-- name: Allow host-network app ports from the LAN
-  community.general.ufw:
-    rule: allow
-    port: "{{ item | string }}"
-    proto: tcp
-    from_ip: "{{ docker_lan_cidr }}"
-    comment: docker app
-  loop: "{{ docker_firewall_ports | default([]) | unique }}"
+    - name: Create the share group for app folders
+      ansible.builtin.group:
+        name: "{{ docker_share_group }}"
+        gid: "{{ docker_share_gid }}"
+        state: present
 
-- name: Deploy compose stacks
-  ansible.builtin.include_tasks: stack.yml
-  loop: "{{ docker_stacks }}"
-  loop_control:
-    loop_var: docker_stack
+    # Compose ignores top-level x- keys, so each app keeps its NAS settings there:
+    # firewall_ports (host-network apps), folders (on the pool) and secrets (from the vault)
+    - name: Read each app's x-nas settings
+      ansible.builtin.set_fact:
+        docker_app_meta: >-
+          {{ docker_app_meta | default({}) | combine({item: (lookup('ansible.builtin.file',
+             docker_compose_source ~ '/' ~ item ~ '/compose.yml') | from_yaml).get('x-nas', {})}) }}
+      loop: "{{ docker_stacks }}"
+
+    - name: Allow host-network app ports from the LAN
+      community.general.ufw:
+        rule: allow
+        port: "{{ item | string }}"
+        proto: tcp
+        from_ip: "{{ docker_lan_cidr }}"
+        comment: docker app
+      loop: "{{ docker_app_meta.values() | map(attribute='firewall_ports', default=[]) | flatten | unique }}"
+
+    - name: Deploy apps
+      ansible.builtin.include_tasks: stack.yml
+      loop: "{{ docker_stacks }}"
+      loop_control:
+        loop_var: docker_stack
